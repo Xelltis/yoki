@@ -1,5 +1,5 @@
-// 依存の約束: Workersのテスト用の道具（vitest-pool-workers）が、アプリと同じwrangler・miniflareで動くか。
-// vitest-pool-workersは古い版を固定して抱える（npm auditに出る）ので、package.jsonのoverridesでそろえている
+// 依存の約束: Workersのテスト用の道具（vitest-plugin）が、アプリと同じminiflareで動くか。
+// vitest-pluginはminiflareの版を固定して抱えるので、wranglerとそろう版を選ぶ
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -7,10 +7,9 @@ import { expect, test } from 'vitest';
 const root = path.join(import.meta.dirname, '../..');
 const json = (p) => JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
 
-test('overridesのminiflareは、wranglerが使う版と同じ（wranglerを上げたら合わせる）', () => {
-  const override = json('package.json').overrides['@cloudflare/vitest-pool-workers'];
-  expect(override.wrangler).toBe('$wrangler');
-  expect(override.miniflare).toBe(json('node_modules/wrangler/package.json').dependencies.miniflare);
+test('vitest-pluginのminiflareは、wranglerが使う版と同じ（どちらかを上げたら、もう一方も合わせる）', () => {
+  expect(json('node_modules/@cloudflare/vitest-plugin/package.json').dependencies.miniflare)
+    .toBe(json('node_modules/wrangler/package.json').dependencies.miniflare);
 });
 
 // semantic-releaseの部品の差し替え（tools/shims。npm auditを0件に保つため。CONTRIBUTING.mdの「バージョンを出す」）

@@ -90,7 +90,7 @@ npm run lint         lint（oxlint。正しさの決まりと、React の hooks�
 npm run e2e          ブラウザで通しで確かめる（開発サーバーをその場で立てる。初回は npx playwright install chromium）
 ```
 
-サーバーのテストは、Workersの実行環境（`@cloudflare/vitest-pool-workers`）でローカルのD1にマイグレーションを当てて動かす。Discordへの送信は差し替えて記録する。Workerは、`test/worker/helpers.ts` の `fetchWorker`（`call`・`postJson` もこれを使う）でアプリ（`src/worker/app.ts`）を直に呼ぶ。`cloudflare:test` の `SELF.fetch` は使わない。呼ぶたびに少しずつ遅くなり、数百回呼ぶと1回に数十msかかるようになるため。
+サーバーのテストは、Workersの実行環境（`@cloudflare/vitest-plugin`）でローカルのD1にマイグレーションを当てて動かす。Discordへの送信は差し替えて記録する。Workerは、`test/worker/helpers.ts` の `fetchWorker`（`call`・`postJson` もこれを使う）でアプリ（`src/worker/app.ts`）を直に呼ぶ。`cloudflare:test` の `SELF.fetch` は使わない。呼ぶたびに少しずつ遅くなり、数百回呼ぶと1回に数十msかかるようになるため。
 
 実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に2つまでにし（`vitest.config.ts` の `maxWorkers`）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
 
@@ -106,15 +106,13 @@ lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-esl
 
 依存のインストールスクリプトは、`package.json` の `allowScripts` で信頼したもの（workerd・esbuild・lefthook）だけを動かす。足すときは中身を確かめてから `npm approve-scripts --no-allow-scripts-pin <パッケージ>` で足す。
 
-Workersのテスト用の道具（`@cloudflare/vitest-pool-workers`）は、古いwranglerとminiflareを固定して抱えている（npm auditに出る）。`package.json` の `overrides` で、アプリと同じバージョンにそろえている。wranglerを上げたら、`overrides` のminiflareもwranglerが使うバージョンに合わせる（テストが確かめる）。同じ道具が固定している `zod` も、npm auditに指摘が出たバージョンなので、`overrides` で直ったバージョンに上げている。
-
-miniflareが固定している `undici`（HTTPの部品）も、npm auditに指摘が出たバージョンなので、`overrides` で直ったバージョンに上げている。どちらも、固定している側が直ったバージョンを使うようになったら外す。
+Workersのテスト用の道具（`@cloudflare/vitest-plugin`）は、miniflareのバージョンを固定して抱えている。wranglerが使うminiflareと同じものを固定しているバージョンを選び、アプリと同じ実行環境で確かめる。どちらかを上げたら、もう一方も合わせる（テストが確かめる）。
 
 Dependabotが、npmの依存とGitHub Actionsの新しいバージョンを、毎週月曜にPRにする（`.github/dependabot.yml`）。小さい上げ（minorとpatch）は1つのPRにまとめ、npmは出てから7日たったバージョンだけを出す。脆弱性を直すPR（セキュリティの更新）は、リポジトリの設定で入れてあり、待たずに出る。コミットの説明は `build(deps)`・`build(deps-dev)`・`ci(deps)` なので、マージしてもバージョンは出ない。まだ動かない大きい上げ（今はvitest 5とconventional-changelog-conventionalcommits 10）は、理由と一緒に `ignore` に書いて止める。PRの確かめが次のところで止まったら、PRのブランチで直してからマージする。
 
 | 上げたもの | 直すところ |
 |---|---|
-| wrangler | `overrides` のminiflareを、wranglerが使うバージョンに合わせる |
+| wranglerか `@cloudflare/vitest-plugin` | もう一方を、同じminiflareを使うバージョンに合わせる |
 | 実行時の依存（`dependencies`） | `npm run notices` で `THIRD_PARTY_NOTICES.md` を書き出し直す |
 | React・Hono・TypeScript | READMEのバッジのバージョン |
 | 更新のワークフロー（`update.yml`）のActions | 同じ中身を `tools/update/workflow.yml` にも写す |
