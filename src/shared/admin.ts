@@ -44,6 +44,8 @@ export type AdminOverview = {
   discordButtons: boolean;
   /** スラッシュコマンド（/yoki）を登録して、受けているか */
   discordCommands: boolean;
+  /** ダイス（/dice）を振るBCDice-APIのサーバーのURL（決めていなければ空） */
+  bcdiceUrl: string;
   /** 運営者への知らせ（BotからのDM） */
   notices: {
     on: boolean;

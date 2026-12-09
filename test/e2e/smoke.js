@@ -623,6 +623,12 @@ await withDevServer(async (base) => {
       await page.waitForFunction(() => /Botが設定されていません/.test(document.getElementById('evMsg')?.textContent ?? ''));
       assert.equal((await D()).settings.discordEvents, false);
       errors.splice(errorsBefore);
+      // ダイス: 手元では運営者がBCDiceのサーバーを決めていないので、ゲームシステムの一覧は読めないと出る
+      assert.match(await page.textContent('#diceNow'), /DiceBot/);
+      await page.click('#diceLoad');
+      await page.waitForFunction(() => /BCDiceのサーバーを決めていません/.test(document.getElementById('diceMsg')?.textContent ?? ''));
+      // チャンネルごとに覚えたものは、まだ無い
+      assert.match(await page.textContent('#diceChannels'), /まだありません/);
       // 送信記録は新しい10件までなので、件数ではなく、いちばん新しい記録が変わったかで見る
       const top = JSON.stringify((await D()).log[0] ?? null);
       await page.locator('#stTest').dispatchEvent('click');
@@ -840,6 +846,14 @@ await withDevServer(async (base) => {
       await page.click('#opCommandsToggle');
       await page.waitForSelector('#toast >> text=スラッシュコマンドを使えません', { timeout: 15000 });
       errors.splice(errorsBeforeCommands);
+      // ダイス: サーバーを決めていなければ使えない。httpsでないURLは断られる
+      assert.match(await page.textContent('#opDiceState'), /使えません/);
+      assert.equal(await page.isDisabled('#opDiceSave'), true);
+      await page.fill('#opDiceUrl', 'http://bcdice.example');
+      const errorsBeforeDice = errors.length;
+      await page.click('#opDiceSave');
+      await page.waitForSelector('#toast >> text=https:// で始まるURL', { timeout: 15000 });
+      errors.splice(errorsBeforeDice);
       // 運営者への知らせ: 止める・使うを切り替えられる。手元にはBotが無いので、試しに送ると断られる
       assert.match(await page.textContent('#opBotState'), /ありません/);
       await page.click('#opNoticeToggle');

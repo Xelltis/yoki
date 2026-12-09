@@ -1,5 +1,6 @@
-// 管理画面の「知らせ」。何を・どこへ・いつ送るかの表（つまみと日時）、チャンネル（Bot・基本・種類ごと）、シリーズごとの上書き
+// 管理画面の「知らせ」。何を・どこへ・いつ送るかの表（つまみと日時）、卓ごとのスレッド・Discordのイベント・ダイス、チャンネル（Bot・基本・種類ごと）、シリーズごとの上書き
 import { useEffect, useRef, useState } from 'react';
+import type { DiceSystemsResult } from '../../../../shared/api';
 import { askConfirm } from '../../../ui/confirm';
 import { field, fieldLabel, fieldNote } from '../../../ui/fields';
 import { Icon } from '../../../ui/Icon';
@@ -169,6 +170,7 @@ export function NotifyPane() {
 
       <ThreadsCard />
       <EventsCard />
+      <DiceCard />
 
       {!setupFirst && channels}
 
@@ -238,6 +240,86 @@ function EventsCard() {
         <span className="hint" id="evMsg">{msg.evMsg || ''}</span>
       </div>
       {d.bot.eventsInviteUrl && <p className="hint mb-0">Botに「イベントを作成」の権限が要ります。すでにBotを招いていても、イベントに出すなら、このボタンから招き直して権限を足してください。Botが作ったイベントだけを書き換え・消します。</p>}
+    </div>
+  );
+}
+
+/** 絞り込みの字（大文字と小文字・全角と半角・カタカナとひらがなをそろえる） */
+const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/**
+ * ダイス（Discordの /dice）で振るゲームシステム。一覧は、運営者が決めたBCDice-APIのサーバーから読む（押したときだけ）。
+ * 選んだゲームシステムの名前は、サーバーが一覧から控える。Discordで選んでチャンネルごとに覚えたものも出し、グループのものに戻せる
+ */
+function DiceCard() {
+  const d = useData();
+  const { sync } = useConsole();
+  const { busy, msg, call } = useCall();
+  const [list, setList] = useState<DiceSystemsResult | null>(null);
+  const [state, setState] = useState('');
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState('');
+  const cur = d.settings.diceSystem;
+  const k = fold(q.trim());
+  const shown = (list ? list.systems : []).filter((s) => !k || fold(s.name + ' ' + s.id).includes(k));
+  const chosen = shown.some((s) => s.id === pick) ? pick : (shown[0]?.id ?? '');
+  const load = () => {
+    setState('読んでいます…');
+    sync.call<DiceSystemsResult>('getDiceSystems').then((r) => {
+      setList(r);
+      setState(!r.ready ? 'このYokiでは、ダイスを使えません（運営者がBCDiceのサーバーを決めていません）。'
+        : r.failed ? 'BCDiceのサーバーから、ゲームシステムの一覧を読めませんでした。時間をおいて、もう一度押してください。' : '');
+    }, (e: Error) => setState(e.message));
+  };
+  const save = (id: string) => { void call('dice', 'diceMsg', 'saveConsoleSettings', { diceSystem: id }); };
+  // チャンネルで覚えたものを消す。消せたら一覧からも外す
+  const reset = (channelId: string) => {
+    void call('dice', 'diceMsg', 'saveConsoleSettings', { diceChannelReset: channelId }).then((r) => {
+      if (r && list) setList({ ...list, channels: list.channels.filter((c) => c.channelId !== channelId) });
+    });
+  };
+  const canPick = !!list && list.ready && !list.failed;
+  return (
+    <div className="card" id="diceCard">
+      <h3><Icon name="casino" size="sm" />ダイス <small className="hint">Discordの「/dice」で振るゲームシステム</small></h3>
+      <p className="hint">
+        メンバーがDiscordで「/dice 2D6」のように打つと、YokiのBotがBCDiceで振って、結果をチャンネルに書きます。ゲームシステムのコマンド（クトゥルフ神話TRPGの CC&lt;=50 など）を使えます。
+        振るときに「システム」の欄で選ぶと、そのチャンネル（スレッドも）では次からそのゲームシステムで振ります。ここで選ぶのは、まだ選んでいないチャンネルで振るものです。運営者がダイスとスラッシュコマンドを入れたYokiで使えます。
+      </p>
+      <p className="mt-0 text-13" id="diceNow">{'グループのゲームシステム: ' + (cur.id ? cur.name : 'DiceBot（どのゲームでも使える基本のダイス）')}</p>
+      {canPick && (
+        <div className="row">
+          <div><label className={fieldLabel} htmlFor="diceFilter">絞り込み</label><input type="search" className={field} id="diceFilter" placeholder="クトゥルフ・ソードワールド など" value={q} onChange={(ev) => setQ(ev.target.value)} /></div>
+          <div>
+            <label className={fieldLabel} htmlFor="diceSystem">ゲームシステム<span className={fieldNote}>{shown.length + '個'}</span></label>
+            <select className={field} id="diceSystem" value={chosen} disabled={!shown.length} onChange={(ev) => setPick(ev.target.value)}>
+              {shown.map((s) => <option value={s.id} key={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
+      <div className="btns">
+        {!list && <button type="button" className="btn" id="diceLoad" onClick={load}>ゲームシステムを選ぶ・チャンネルごとのものを見る</button>}
+        {canPick && <button type="button" className="btn primary" id="diceSave" disabled={!!busy.dice || !chosen || chosen === cur.id} onClick={() => save(chosen)}>グループのゲームシステムにする</button>}
+        {cur.id && <button type="button" className="btn" id="diceClear" disabled={!!busy.dice} onClick={() => save('')}>DiceBotに戻す</button>}
+        <span className="hint" id="diceMsg">{state || msg.diceMsg || ''}</span>
+      </div>
+      {list && (
+        <div id="diceChannels">
+          <p className={fieldLabel}>チャンネルごとのゲームシステム<span className={fieldNote}>Discordで選んだもの</span></p>
+          {!list.channels.length && <p className="hint m-0">まだありません。どのチャンネルも、グループのゲームシステムで振ります。</p>}
+          <ul className="m-0 flex list-none flex-col gap-6 p-0">
+            {list.channels.map((c) => (
+              <li className="flex flex-wrap items-center gap-8 text-13" key={c.channelId} data-channel={c.channelId}>
+                <b>{'#' + (c.channelName || c.channelId)}</b>
+                <span>{c.systemName}</span>
+                {c.setBy && <span className="hint">{c.setBy + 'が選択'}</span>}
+                <button type="button" className="btn small" disabled={!!busy.dice} onClick={() => reset(c.channelId)}>グループのものに戻す</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

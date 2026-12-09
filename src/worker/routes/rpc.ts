@@ -16,7 +16,7 @@ import { loadGroup } from '../domain/load';
 import { deleteMember, saveMember, setAdmin, setShareBusy } from '../domain/members';
 import { cancelPoll, decidePoll, type Io, setPollVote, setPollVoteAll, setPollVoteFromAvail, startPoll } from '../domain/polls';
 import { bulkUpdateSessions, deleteSession, saveSession, setInterest } from '../domain/sessions';
-import { getDiscordChannels, getDiscordRoles, renameGroup, saveConsoleSettings, saveSeriesNotify } from '../domain/settings';
+import { getDiceSystems, getDiscordChannels, getDiscordRoles, renameGroup, saveConsoleSettings, saveSeriesNotify } from '../domain/settings';
 import type { Ctx } from '../domain/types';
 import { googleConfigured, googleDeps } from '../google/config';
 import { hasGoogleWriters, syncGroupWrites } from '../google/sync';
@@ -71,6 +71,7 @@ export const RPC: Record<Exclude<RpcName, 'getConsoleData'>, Entry> = {
   sendDiscordStep: { run: sendDiscordStep },
   getDiscordChannels: { run: getDiscordChannels, admin: '知らせのチャンネルの一覧を読むこと' },
   getDiscordRoles: { run: getDiscordRoles, admin: 'Discordのロールの一覧を読むこと' },
+  getDiceSystems: { run: getDiceSystems, admin: 'ダイスのゲームシステムの一覧を読むこと' },
   saveCalendarFeed: { run: saveCalendarFeed, data: true },
   deleteCalendarFeed: { run: deleteCalendarFeed, data: true },
   saveGoogleSettings: { run: saveGoogleSettings, data: true, google: true },

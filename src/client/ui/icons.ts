@@ -10,6 +10,7 @@ import IBadge from '~icons/material-symbols/badge-outline-rounded';
 import IBlock from '~icons/material-symbols/block-outline-rounded';
 import ICalendarMonth from '~icons/material-symbols/calendar-month-outline-rounded';
 import ICampaign from '~icons/material-symbols/campaign-outline-rounded';
+import ICasino from '~icons/material-symbols/casino-outline';
 import ICheck from '~icons/material-symbols/check-outline-rounded';
 import IChecklist from '~icons/material-symbols/checklist-rounded';
 import IChevronLeft from '~icons/material-symbols/chevron-left-outline-rounded';
@@ -78,6 +79,7 @@ export const ICONS = {
   block: IBlock,
   calendar_month: ICalendarMonth,
   campaign: ICampaign,
+  casino: ICasino,
   check: ICheck,
   checklist: IChecklist,
   chevron_left: IChevronLeft,

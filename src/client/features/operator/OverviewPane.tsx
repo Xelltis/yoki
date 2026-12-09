@@ -1,7 +1,9 @@
-// 運営者の管理画面の「様子」。新しい版の知らせ・Botのトークンの知らせ・数・新規登録の受付・Discordのボタン・スラッシュコマンド・運営者への知らせ・知らせの見回り（cron）・Discordへの送信の失敗
+// 運営者の管理画面の「様子」。新しい版の知らせ・Botのトークンの知らせ・数・新規登録の受付・Discordのボタン・スラッシュコマンド・ダイス・運営者への知らせ・知らせの見回り（cron）・Discordへの送信の失敗
 import { Link } from '@tanstack/react-router';
+import { useState } from 'react';
 import type { AdminOverview, AdminUpdate } from '../../../shared/admin';
 import { askConfirm } from '../../ui/confirm';
+import { field, fieldLabel } from '../../ui/fields';
 import { Icon } from '../../ui/Icon';
 import { ADMIN_READS, useAct, useAdmin } from './api';
 import { ago, fmt } from './format';
@@ -30,6 +32,7 @@ export function OverviewPane() {
         <div className="card" id="opReg"></div>
         <div className="card" id="opButtons"></div>
         <div className="card" id="opCommands"></div>
+        <div className="card" id="opDice"></div>
         <div className="card" id="opNotice"></div>
         <div className="card" id="opPatrol"></div>
         <Fails o={o} />
@@ -87,6 +90,7 @@ export function OverviewPane() {
         <p className="hint">入れると、グループのDiscordサーバーで「/yoki 予定」（あなたの番と、これからの卓）と「/yoki 空き」（その日のメンバーの予定）を使えます。返事は本人にだけ見えます。入れるときは、Discordのボタンと同じく、DiscordアプリのInteractions Endpoint URLにこのYokiのアドレスを入れてから、コマンドを登録します。公開のアドレスで開いた、この画面から入れてください。</p>
         <button type="button" className="btn small" id="opCommandsToggle" data-on={o.discordCommands ? '0' : '1'} onClick={() => { void act('/api/admin/discord-commands', { on: !o.discordCommands }); }}>{o.discordCommands ? 'コマンドを止める' : 'コマンドを使う'}</button>
       </div>
+      <DiceCard url={o.bcdiceUrl} commands={o.discordCommands} />
       <NoticeCard n={o.notices} />
       <div className="card" id="opPatrol">
         <h3><Icon name="monitor_heart" size="sm" />知らせの見回り（cron、5分おき）</h3>
@@ -99,6 +103,35 @@ export function OverviewPane() {
         </dl>
       </div>
       <Fails o={o} />
+    </div>
+  );
+}
+
+/** ダイス（/dice）。BCDice-APIのサーバーのURLを決める・外す */
+function DiceCard({ url, commands }: { url: string; commands: boolean }) {
+  const act = useAct();
+  /** 書きかけのURL（決めるまで、読み直しても上書きしない） */
+  const [draft, setDraft] = useState<string | null>(null);
+  const v = draft ?? url;
+  const save = (next: string) => { void act('/api/admin/bcdice', { url: next }).then((ok) => { if (ok) setDraft(null); }); };
+  return (
+    <div className="card" id="opDice">
+      <h3><Icon name="casino" size="sm" />ダイス</h3>
+      <p className={stateCls(url && commands ? 'ok' : 'warn')} id="opDiceState">
+        {!url ? '使えません（BCDice-APIのサーバーを決めていません）' : commands ? '/dice を使えます（' + url + '）' : 'サーバーは決めてあります。スラッシュコマンドを使うと、/dice を使えます'}
+      </p>
+      <p className="hint">
+        BCDice-APIのサーバーを決めると、グループのDiscordサーバーで「/dice」を使えます。BCDiceのコマンド（2D6・CC&lt;=50 など）で振り、結果はチャンネルのみんなに見えます。
+        サーバーへ送るのは、打ったコマンドとゲームシステムだけです（だれが振ったかは送りません）。公開のサーバーは
+        <a href="https://github.com/bcdice/bcdice-api-servers" target="_blank" rel="noopener">BCDice-APIの公開サーバーの一覧</a>
+        にあります。サーバーを運営する人の決まりを確かめて選んでください。
+      </p>
+      <label className={fieldLabel} htmlFor="opDiceUrl">BCDice-APIのサーバーのURL</label>
+      <input type="url" className={field} id="opDiceUrl" placeholder="https://" value={v} onChange={(ev) => setDraft(ev.target.value)} />
+      <div className="btns">
+        <button type="button" className="btn small primary" id="opDiceSave" disabled={!v.trim() || v.trim() === url} onClick={() => save(v)}>このサーバーにする</button>
+        {url && <button type="button" className="btn small" id="opDiceOff" onClick={() => save('')}>ダイスを止める</button>}
+      </div>
     </div>
   );
 }
