@@ -108,7 +108,7 @@ lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-esl
 
 Workersのテスト用の道具（`@cloudflare/vitest-plugin`）は、miniflareのバージョンを固定して抱えている。wranglerが使うminiflareと同じものを固定しているバージョンを選び、アプリと同じ実行環境で確かめる。どちらかを上げたら、もう一方も合わせる（テストが確かめる）。
 
-Dependabotが、npmの依存とGitHub Actionsの新しいバージョンを、毎週月曜にPRにする（`.github/dependabot.yml`）。小さい上げ（minorとpatch）は1つのPRにまとめ、npmは出てから7日たったバージョンだけを出す。脆弱性を直すPR（セキュリティの更新）は、リポジトリの設定で入れてあり、待たずに出る。コミットの説明は `build(deps)`・`build(deps-dev)`・`ci(deps)` なので、マージしてもバージョンは出ない。まだ動かない大きい上げ（今はvitest 5とconventional-changelog-conventionalcommits 10）は、理由と一緒に `ignore` に書いて止める。PRの確かめが次のところで止まったら、PRのブランチで直してからマージする。
+Dependabotが、npmの依存とGitHub Actionsの新しいバージョンを、毎週月曜にPRにする（`.github/dependabot.yml`）。小さい上げ（minorとpatch）は1つのPRにまとめ、npmは出てから7日たったバージョンだけを出す。脆弱性を直すPR（セキュリティの更新）は、リポジトリの設定で入れてあり、待たずに出る。コミットの説明は `build(deps)`・`build(deps-dev)`・`ci(deps)` なので、マージしてもバージョンは出ない。まだ動かない大きい上げ（今はconventional-changelog-conventionalcommits 10）は、理由と一緒に `ignore` に書いて止める。PRの確かめが次のところで止まったら、PRのブランチで直してからマージする。
 
 | 上げたもの | 直すところ |
 |---|---|

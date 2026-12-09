@@ -20,11 +20,6 @@ updates:
       include: scope
     # 大きい上げのうち、まだ動かないもの。動くようになったら外す
     ignore:
-      # vitest 5は、Workersのテストの道具（@cloudflare/vitest-pool-workers）がまだ使えない（peerがvitest ^4）
-      - dependency-name: vitest
-        update-types: [version-update:semver-major]
-      - dependency-name: '@vitest/*'
-        update-types: [version-update:semver-major]
       # 10は、semantic-releaseの書き出しの部品（conventional-changelog-writer 8）では描けない（CONTRIBUTING.mdの「バージョンを出す」）
       - dependency-name: conventional-changelog-conventionalcommits
         update-types: [version-update:semver-major]
