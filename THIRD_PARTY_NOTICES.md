@@ -19,15 +19,22 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 | [@tanstack/react-store](https://github.com/TanStack/store) | 0.11.2 | MIT | Copyright (c) 2021 Tanner Linsley |
 | [@tanstack/router-core](https://github.com/TanStack/router) | 1.171.39 | MIT | Copyright (c) 2021-present Tanner Linsley |
 | [@tanstack/store](https://github.com/TanStack/store) | 0.11.2 | MIT | Copyright (c) 2021 Tanner Linsley |
+| [bcdice](https://github.com/bcdice/bcdice-js) | 4.10.0 | BSD-3-Clause | Copyright (c) 2019, ukatama |
+| [buffer-from](https://github.com/LinusU/buffer-from) | 1.1.2 | MIT | Copyright (c) 2016, 2018 Linus Unnebäck |
 | [cookie-es](https://github.com/unjs/cookie-es) | 3.1.1 | MIT | Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com><br>Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com><br>Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
 | [hono](https://github.com/honojs/hono) | 4.13.23 | MIT | Copyright (c) 2021 - present, Yusuke Wada and Hono contributors |
 | [isbot](https://github.com/omrilotan/isbot) | 5.2.2 | Unlicense | — |
+| [lodash](https://github.com/lodash/lodash) | 4.18.1 | MIT | Copyright OpenJS Foundation and other contributors <https://openjsf.org/><br>Copyright and related rights for sample code are waived via CC0. Sample |
 | [react](https://github.com/react/react) | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | [react-dom](https://github.com/react/react) | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | [scheduler](https://github.com/react/react) | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | [seroval](https://github.com/lxsmnsyc/seroval) | 1.8.2 | MIT | Copyright (c) Alexis Munsayac |
 | [seroval-plugins](https://github.com/lxsmnsyc/seroval) | 1.8.0 | MIT | Copyright (c) Alexis Munsayac |
+| [source-map](https://github.com/mozilla/source-map) | 0.6.1 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
+| [source-map-support](https://github.com/evanw/node-source-map-support) | 0.5.21 | MIT | Copyright (c) 2014 Evan Wallace |
 | [use-sync-external-store](https://github.com/react/react) | 1.7.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| [BCDice](https://github.com/bcdice/BCDice)（npmのbcdiceに入っている） | 3.17.0 | BSD-3-Clause | Copyright (c) 2011, Faceless and たいたい竹流 |
+| [Opal](https://github.com/opal/opal)（npmのbcdiceに入っている実行部分） | 1.7.4 | MIT | Copyright (C) 2013-2021 by Adam Beynon and the Opal contributors |
 
 ## 使い方のサイト
 
@@ -57,7 +64,7 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 
 ## ライセンスの本文
 
-MIT Licenseでは、上の表の著作権の行と、次の本文を組み合わせて読んでください。
+MIT LicenseとBSD 3-Clause Licenseでは、上の表の著作権の行と、次の本文を組み合わせて読んでください。
 
 ### MIT License
 
@@ -286,6 +293,35 @@ SOFTWARE.
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+```
+
+### BSD 3-Clause License
+
+```text
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### The Unlicense

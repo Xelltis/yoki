@@ -1,5 +1,5 @@
 // グループの設定（管理画面の「知らせ」と「このグループ」。GAS版Settings.js）。知らせの設定・グループの名前・シリーズごとの知らせ
-import { DEFAULT_SYSTEM, diceSystems, serverUrl } from '../discord/bcdice';
+import { DEFAULT_SYSTEM, DICE_SYSTEMS } from '../discord/bcdice';
 import { getChannel, isChannelId, listChannels, listRoles } from '../discord/channel';
 import { EVENT_ERROR } from '../discord/events';
 import { botCanCreateEvents } from '../discord/member';
@@ -51,7 +51,7 @@ async function checkChannel(ctx: Ctx, channelId: string): Promise<string> {
  * 設定を書く。送られた項目だけを変える。
  * form: { channelId（'' なら外す）, kindChannel: { kind, channelId（'' なら基本へ） }, remind, days, hour, notifyOnSave, urge, soon, soonMinutes, autoFinish, dayParts, threads, calMonths, availDays,
  *   discordEvents（卓をDiscordのイベントにも出す。入れるときは、Botがイベントを作れるかを確かめる）,
- *   diceSystem（ダイスのゲームシステムのID。'' ならDiceBot。BCDice-APIのサーバーの一覧にあるものだけ）,
+ *   diceSystem（ダイスのゲームシステムのID。'' ならDiceBot。YokiのBCDiceの一覧にあるものだけ）,
  *   diceChannelReset（チャンネルで覚えたダイスのゲームシステムを消して、グループのものに戻す。チャンネルのID） }
  */
 export async function saveConsoleSettings(ctx: Ctx, form: Form) {
@@ -127,11 +127,7 @@ export async function saveConsoleSettings(ctx: Ctx, form: Form) {
       changes.push('ダイスのゲームシステムを' + DEFAULT_SYSTEM + 'に');
     } else {
       // 名前は一覧から控える（画面から送られた名前は使わない）
-      const base = await serverUrl(ctx.db);
-      if (!base) throw badRequest(NO_DICE);
-      const list = await diceSystems(ctx.db, base, ctx.now);
-      if (!list) throw badRequest('ゲームシステムの一覧を読めませんでした。時間をおいて、もう一度選んでください。');
-      const sys = list.find((s) => s.id === id);
+      const sys = DICE_SYSTEMS.find((s) => s.id === id);
       if (!sys) throw badRequest('そのゲームシステムはありません: ' + id);
       set.dice_system = sys.id; set.dice_system_name = sys.name;
       changes.push('ダイスのゲームシステムを「' + sys.name + '」に');
@@ -223,19 +219,14 @@ export async function saveSeriesNotify(ctx: Ctx, form: Form) {
  * Botが設定されていなければ（運営者の設定）botReady: false
  */
 /** サーバーのロールの一覧（管理者を決めるロールを選ぶため。管理者だけ）。Botがいなければ、そう返す */
-const NO_DICE = 'このYokiでは、ダイスを使えません（運営者がBCDiceのサーバーを決めていません）。';
-
-/** ダイスのゲームシステムの一覧（BCDice-APIのサーバーから。控えを1日使い回す）と、チャンネルごとに覚えたもの */
+/** ダイスのゲームシステムの一覧（YokiのBCDiceに入っているもの）と、チャンネルごとに覚えたもの */
 export async function getDiceSystems(ctx: Ctx): Promise<DiceSystemsResult> {
   const rows = (await ctx.db
     .prepare('SELECT channel_id, channel_name, system, system_name, set_by, updated_at FROM dice_channels WHERE group_id = ? ORDER BY updated_at DESC, channel_id')
     .bind(ctx.group.id)
     .all<{ channel_id: string; channel_name: string; system: string; system_name: string; set_by: string; updated_at: string }>()).results;
   const channels = rows.map((r) => ({ channelId: r.channel_id, channelName: r.channel_name, systemId: r.system, systemName: r.system_name, setBy: r.set_by, updatedAt: r.updated_at }));
-  const base = await serverUrl(ctx.db);
-  if (!base) return { ok: true, ready: false, failed: false, systems: [], channels };
-  const list = await diceSystems(ctx.db, base, ctx.now);
-  return { ok: true, ready: true, failed: !list, systems: (list ?? []).map((s) => ({ id: s.id, name: s.name })), channels };
+  return { ok: true, systems: DICE_SYSTEMS.map((s) => ({ id: s.id, name: s.name })), channels };
 }
 
 export async function getDiscordRoles(ctx: Ctx) {

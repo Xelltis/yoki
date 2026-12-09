@@ -7,6 +7,7 @@
 import type { PatrolRecord } from '../../shared/admin';
 import { SYSTEM_ACTOR } from '../auth/guard';
 import { savedOrigin } from '../auth/origin';
+import { syncCommands } from '../discord/commands';
 import { EVENT_BUDGET, processDiscordEvents, sweepOrphanEvents } from '../discord/events';
 import { mentionsOf, pollClosedPayload, pollDuePayload, recruitDuePayload, recruitLink, sessionEmbed, sheetUrgePayload } from '../discord/payloads';
 import { appendLog, discordCalls, postDiscord, realSleep, type Sleep } from '../discord/send';
@@ -154,6 +155,8 @@ export async function patrol(env: Bindings, scheduledTime: number, deps: Deps): 
   const events = { left: EVENT_BUDGET };
   await processDiscordEvents(db, load, events);
   if (hourly) await sweepOrphanEvents(db, bot.token, now, events);
+  // Yokiを更新してスラッシュコマンドが変わっていたら、登録し直す
+  if (hourly) await syncCommands(env);
 
   // 自分あてのDMの知らせ: この回までに積んだDMを、少しずつ送る
   await sendQueuedDms(db, bot.token, now);

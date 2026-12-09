@@ -248,7 +248,7 @@ function EventsCard() {
 const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 /**
- * ダイス（Discordの /dice）で振るゲームシステム。一覧は、運営者が決めたBCDice-APIのサーバーから読む（押したときだけ）。
+ * ダイス（Discordの /dice）で振るゲームシステム。一覧は、YokiのBCDiceに入っているもの（押したときだけ読む）。
  * 選んだゲームシステムの名前は、サーバーが一覧から控える。Discordで選んでチャンネルごとに覚えたものも出し、グループのものに戻せる
  */
 function DiceCard() {
@@ -267,8 +267,7 @@ function DiceCard() {
     setState('読んでいます…');
     sync.call<DiceSystemsResult>('getDiceSystems').then((r) => {
       setList(r);
-      setState(!r.ready ? 'このYokiでは、ダイスを使えません（運営者がBCDiceのサーバーを決めていません）。'
-        : r.failed ? 'BCDiceのサーバーから、ゲームシステムの一覧を読めませんでした。時間をおいて、もう一度押してください。' : '');
+      setState('');
     }, (e: Error) => setState(e.message));
   };
   const save = (id: string) => { void call('dice', 'diceMsg', 'saveConsoleSettings', { diceSystem: id }); };
@@ -278,16 +277,15 @@ function DiceCard() {
       if (r && list) setList({ ...list, channels: list.channels.filter((c) => c.channelId !== channelId) });
     });
   };
-  const canPick = !!list && list.ready && !list.failed;
   return (
     <div className="card" id="diceCard">
       <h3><Icon name="casino" size="sm" />ダイス <small className="hint">Discordの「/dice」で振るゲームシステム</small></h3>
       <p className="hint">
         メンバーがDiscordで「/dice 2D6」のように打つと、YokiのBotがBCDiceで振って、結果をチャンネルに書きます。ゲームシステムのコマンド（クトゥルフ神話TRPGの CC&lt;=50 など）を使えます。
-        振るときに「システム」の欄で選ぶと、そのチャンネル（スレッドも）では次からそのゲームシステムで振ります。ここで選ぶのは、まだ選んでいないチャンネルで振るものです。運営者がダイスとスラッシュコマンドを入れたYokiで使えます。
+        振るときに「システム」の欄で選ぶと、そのチャンネル（スレッドも）では次からそのゲームシステムで振ります。ここで選ぶのは、まだ選んでいないチャンネルで振るものです。運営者がスラッシュコマンドを入れたYokiで使えます。
       </p>
       <p className="mt-0 text-13" id="diceNow">{'グループのゲームシステム: ' + (cur.id ? cur.name : 'DiceBot（どのゲームでも使える基本のダイス）')}</p>
-      {canPick && (
+      {list && (
         <div className="row">
           <div><label className={fieldLabel} htmlFor="diceFilter">絞り込み</label><input type="search" className={field} id="diceFilter" placeholder="クトゥルフ・ソードワールド など" value={q} onChange={(ev) => setQ(ev.target.value)} /></div>
           <div>
@@ -300,7 +298,7 @@ function DiceCard() {
       )}
       <div className="btns">
         {!list && <button type="button" className="btn" id="diceLoad" onClick={load}>ゲームシステムを選ぶ・チャンネルごとのものを見る</button>}
-        {canPick && <button type="button" className="btn primary" id="diceSave" disabled={!!busy.dice || !chosen || chosen === cur.id} onClick={() => save(chosen)}>グループのゲームシステムにする</button>}
+        {list && <button type="button" className="btn primary" id="diceSave" disabled={!!busy.dice || !chosen || chosen === cur.id} onClick={() => save(chosen)}>グループのゲームシステムにする</button>}
         {cur.id && <button type="button" className="btn" id="diceClear" disabled={!!busy.dice} onClick={() => save('')}>DiceBotに戻す</button>}
         <span className="hint" id="diceMsg">{state || msg.diceMsg || ''}</span>
       </div>

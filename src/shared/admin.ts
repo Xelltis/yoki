@@ -42,10 +42,8 @@ export type AdminOverview = {
   registrationOpen: boolean;
   /** 日程調整と募集の知らせにボタンを付けて、Discordで答えられるようにしているか */
   discordButtons: boolean;
-  /** スラッシュコマンド（/yoki）を登録して、受けているか */
+  /** スラッシュコマンド（/yoki と /dice）を登録して、受けているか */
   discordCommands: boolean;
-  /** ダイス（/dice）を振るBCDice-APIのサーバーのURL（決めていなければ空） */
-  bcdiceUrl: string;
   /** 運営者への知らせ（BotからのDM） */
   notices: {
     on: boolean;

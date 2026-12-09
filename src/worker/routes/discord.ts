@@ -28,7 +28,7 @@ discordRoutes.post(INTERACTIONS_PATH, async (c) => {
   if (it.type === 1) return c.json({ type: PONG });
   // ダイス。4は選ぶ欄の打ちかけ（ゲームシステムの候補）
   if (commands && it.data?.name === 'dice') {
-    if (it.type === 4) return c.json({ type: CHOICES, data: { choices: await diceChoices(c.env, it, new Date()) } });
+    if (it.type === 4) return c.json({ type: CHOICES, data: { choices: diceChoices(it) } });
     if (it.type === 2) return diceResponse(c, it, base);
   }
   // 3はボタンと選ぶ欄、2はスラッシュコマンド。止めているものには、そう返す
