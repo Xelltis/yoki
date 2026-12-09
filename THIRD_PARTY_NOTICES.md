@@ -36,18 +36,18 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 | 名前 | 版 | ライセンス | 著作権 |
 |---|---|---|---|
 | [Material Symbols](https://github.com/google/material-design-icons)（アイコン。@iconify-json/material-symbols） | 1.2.101 | Apache-2.0 | Google |
-| [vitepress](https://github.com/vuejs/vitepress) | 2.0.0-alpha.20 | MIT | Copyright (c) 2019-present, Yuxi (Evan) You |
+| [vitepress](https://github.com/vuejs/vitepress) | 2.0.0-alpha.21 | MIT | Copyright (c) 2019-present, Yuxi (Evan) You |
 | [vue](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
 | [@vue/runtime-dom](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
 | [@vue/runtime-core](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
 | [@vue/reactivity](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
 | [@vue/shared](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
-| [@vueuse/core](https://github.com/vueuse/vueuse) | 14.4.0 | MIT | Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu> |
-| [@vueuse/shared](https://github.com/vueuse/vueuse) | 14.4.0 | MIT | Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu> |
+| [@vueuse/core](https://github.com/vueuse/vueuse) | 15.1.0 | MIT | Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu> |
+| [@vueuse/shared](https://github.com/vueuse/vueuse) | 15.1.0 | MIT | Copyright (c) 2019-PRESENT Anthony Fu<https://github.com/antfu> |
 | [minisearch](https://github.com/lucaong/minisearch) | 7.2.0 | MIT | Copyright 2022 Luca Ongaro |
 | [mark.js](https://github.com/julmot/mark.js) | 8.11.1 | MIT | Copyright (c) 2014–2018 Julian Kühnel |
-| [focus-trap](https://github.com/focus-trap/focus-trap) | 8.2.2 | MIT | Copyright (c) 2015-2016 David Clark |
-| [tabbable](https://github.com/focus-trap/tabbable) | 6.5.0 | MIT | Copyright (c) 2015 David Clark |
+| [focus-trap](https://github.com/focus-trap/focus-trap) | 8.2.6 | MIT | Copyright (c) 2015-2016 David Clark |
+| [tabbable](https://github.com/focus-trap/tabbable) | 6.5.3 | MIT | Copyright (c) 2015 David Clark |
 
 ## リポジトリに置いているもの
 
