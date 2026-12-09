@@ -2,7 +2,8 @@
 // 受け口はボタンと同じ（routes/discord.ts）。返事は本人にだけ見せ、読むだけ（書き込みはしない）。
 //   /yoki agenda（予定）: このサーバーのグループで、あなたの番（日程調整・キャラシ）と、これからの卓
 //   /yoki free（空き）[日付]: このサーバーのグループの、その日のメンバーの予定（全員空きか）
-// 使えるのは、このサーバーのグループのメンバー（ログインしたことがあるか、DiscordのIDを入れたメンバー）だけ
+// 使えるのは、このサーバーのグループのメンバー（ログインしたことがあるか、DiscordのIDを入れたメンバー）だけ。
+// ダイス（/dice。dice.ts）も、運営者がBCDice-APIのサーバーを決めていれば、ここで一緒に登録する
 import { DISCORD_API } from '../auth/oauth';
 import type { Actor } from '../auth/guard';
 import { agendaOf } from '../domain/agenda';
@@ -15,6 +16,7 @@ import { badRequest } from '../lib/errors';
 import { addDays, fmtDateJa, jst, parseYmd, timeRange } from '../lib/jst';
 import { bookedAt, markAt, type Part } from '../../shared/parts';
 import type { AgendaItem } from '../../shared/api';
+import { serverUrl } from './bcdice';
 import { discordFetch } from './calls';
 import { COMMANDS_KEY, ensureEndpoint, putMeta } from './interactions';
 
@@ -44,6 +46,30 @@ export const COMMANDS = [
   },
 ];
 
+/** ダイスのコマンド（dice.ts）。運営者がBCDice-APIのサーバーを決めているときだけ登録する。結果はチャンネルのみんなに見せる */
+export const DICE_COMMAND = {
+  name: 'dice',
+  type: 1,
+  description: 'Roll dice with BCDice commands',
+  description_localizations: { ja: 'ダイスを振る（BCDiceのコマンド）' },
+  contexts: [0],
+  options: [
+    {
+      type: 3, name: 'command', name_localizations: { ja: 'コマンド' }, required: true, max_length: 200,
+      description: '2D6+1, CC<=50, S1D100 (secret), help', description_localizations: { ja: '2D6+1・CC<=50 など。頭にSでシークレット。「ヘルプ」で使えるコマンド' },
+    },
+    {
+      type: 3, name: 'system', name_localizations: { ja: 'システム' }, required: false, autocomplete: true, max_length: 100,
+      description: 'Game system (remembered for this channel)', description_localizations: { ja: 'ゲームシステム（選ぶと、このチャンネルで次からも使う）' },
+    },
+  ],
+};
+
+/** 登録するコマンド。ダイスはサーバーを決めているときだけ */
+export async function commandList(db: D1Database): Promise<object[]> {
+  return (await serverUrl(db)) ? [...COMMANDS, DICE_COMMAND] : COMMANDS;
+}
+
 /** あなたの予定に出す行の数（Discordの文は2000文字まで） */
 const AGENDA_LINES = 15;
 /** 空きを見るグループの数（1グループの読み込みで14問い合わせを使うため） */
@@ -63,10 +89,12 @@ export async function setCommands(env: Bindings, on: boolean, origin: string): P
     return 'スラッシュコマンドを止めました。' + note;
   }
   const { appId, headers } = await ensureEndpoint(env, origin, 'スラッシュコマンド');
-  const res = await discordFetch(DISCORD_API + '/applications/' + appId + '/commands', { method: 'PUT', headers, body: JSON.stringify(COMMANDS) });
+  const list = await commandList(env.DB);
+  const res = await discordFetch(DISCORD_API + '/applications/' + appId + '/commands', { method: 'PUT', headers, body: JSON.stringify(list) });
   if (!res.ok) throw badRequest('Discordがコマンドを受け付けませんでした（HTTP ' + res.status + '）。');
   await putMeta(env.DB, COMMANDS_KEY, '1');
-  return 'スラッシュコマンド（/yoki）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。';
+  return 'スラッシュコマンド（/yoki）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。'
+    + (list.length > COMMANDS.length ? '「/dice」でダイスも振れます。' : '');
 }
 
 /** Discordから届くコマンドの中身（使うところだけ） */
@@ -74,9 +102,12 @@ export type CommandInteraction = {
   application_id: string;
   token: string;
   guild_id?: string;
+  /** 打ったチャンネル（スレッドならスレッド）。channelは名前つき（Discordが付けるとき） */
+  channel_id?: string;
+  channel?: { id?: string; name?: string };
   member?: { user?: { id: string } };
   user?: { id: string };
-  data?: { name?: string; options?: { name: string; options?: { name: string; value?: unknown }[] }[] };
+  data?: { name?: string; options?: { name: string; value?: unknown; focused?: boolean; options?: { name: string; value?: unknown }[] }[] };
 };
 
 /**
@@ -97,7 +128,29 @@ export function readDay(raw: string, today: string): string | null {
   return day && day < today ? at(Number(today.slice(0, 4)) + 1) : day;
 }
 
-type GroupRow = { id: string; title: string; member_id: number; name: string; is_admin: number; user_id: string | null };
+export type GroupRow = {
+  id: string; title: string; member_id: number; name: string; is_admin: number; user_id: string | null; dice_system: string; dice_system_name: string;
+};
+
+/** コマンドを打った人（DiscordのユーザーID） */
+export const commandUser = (it: CommandInteraction): string => it.member?.user?.id ?? it.user?.id ?? '';
+/** 締め出した人か */
+export const isBanned = async (db: D1Database, userId: string): Promise<boolean> =>
+  !!(await db.prepare('SELECT 1 FROM users WHERE id = ? AND banned_at IS NOT NULL').bind(userId).first());
+/** グループのメンバーでない人への返事 */
+export const notMember = (appBase: string): string => 'このサーバーのYokiのグループに、まだ入っていません。Yokiでグループを開いてから使ってください: ' + appBase + '/';
+
+/** このサーバーのグループのうち、その人がメンバーのもの（作った順。1グループに1行。ログインしたことのある行を先に） */
+export async function memberGroups(db: D1Database, guildId: string, userId: string): Promise<GroupRow[]> {
+  const rows = (await db
+    .prepare(
+      `SELECT g.id, g.title, m.id AS member_id, m.name, m.is_admin, m.user_id, g.dice_system, g.dice_system_name FROM groups g JOIN members m ON m.group_id = g.id
+        WHERE g.guild_id = ?1 AND (m.user_id = ?2 OR m.discord_id = ?2) ORDER BY g.created_at, g.id, m.user_id IS NULL`,
+    )
+    .bind(guildId, userId)
+    .all<GroupRow>()).results;
+  return rows.filter((r, i) => rows.findIndex((x) => x.id === r.id) === i);
+}
 
 /** コマンドを処理し、本人にだけ見せる文を返す */
 export async function handleCommand(env: Bindings, it: CommandInteraction, appBase: string, now: Date): Promise<string> {
@@ -105,18 +158,10 @@ export async function handleCommand(env: Bindings, it: CommandInteraction, appBa
   if (it.data?.name !== 'yoki' || !sub) return 'このコマンドは使えません。';
   if (!it.guild_id) return 'Discordサーバーの中で使ってください。';
   const db = env.DB;
-  const userId = it.member?.user?.id ?? it.user?.id ?? '';
-  if (await db.prepare('SELECT 1 FROM users WHERE id = ? AND banned_at IS NOT NULL').bind(userId).first()) return 'このアカウントでは使えません。';
-  // このサーバーのグループのうち、メンバーのもの（1グループに1行。ログインしたことのある行を先に）
-  const rows = (await db
-    .prepare(
-      `SELECT g.id, g.title, m.id AS member_id, m.name, m.is_admin, m.user_id FROM groups g JOIN members m ON m.group_id = g.id
-        WHERE g.guild_id = ?1 AND (m.user_id = ?2 OR m.discord_id = ?2) ORDER BY g.created_at, g.id, m.user_id IS NULL`,
-    )
-    .bind(it.guild_id, userId)
-    .all<GroupRow>()).results;
-  const groups = rows.filter((r, i) => rows.findIndex((x) => x.id === r.id) === i);
-  if (!groups.length) return 'このサーバーのYokiのグループに、まだ入っていません。Yokiでグループを開いてから使ってください: ' + appBase + '/';
+  const userId = commandUser(it);
+  if (await isBanned(db, userId)) return 'このアカウントでは使えません。';
+  const groups = await memberGroups(db, it.guild_id, userId);
+  if (!groups.length) return notMember(appBase);
   if (sub.name === 'agenda') return agendaText(db, userId, groups, appBase, now);
   if (sub.name === 'free') {
     const raw = String(sub.options?.find((o) => o.name === 'day')?.value ?? '');

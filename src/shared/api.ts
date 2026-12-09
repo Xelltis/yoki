@@ -46,7 +46,7 @@ export type ScenarioMark = 'played' | 'gm';
 export const RPC_FUNCS = [
   'getConsoleData', 'sendDiscordStep', 'setDayNote', 'setInterest', 'bulkUpdateSessions', 'setAvailability', 'setAvailabilityBulk', 'setAvailNote',
   'saveSession', 'deleteSession', 'saveMember', 'deleteMember', 'saveConsoleSettings', 'saveSeriesNotify', 'renameGroup', 'startPoll', 'setPollVote',
-  'setPollVoteAll', 'setPollVoteFromAvail', 'cancelPoll', 'decidePoll', 'setAdmin', 'deleteGroup', 'getDiscordChannels', 'saveCalendarFeed', 'deleteCalendarFeed',
+  'setPollVoteAll', 'setPollVoteFromAvail', 'cancelPoll', 'decidePoll', 'setAdmin', 'deleteGroup', 'getDiscordChannels', 'getDiceSystems', 'saveCalendarFeed', 'deleteCalendarFeed',
   'saveGoogleSettings', 'syncGoogleNow', 'unlinkGoogle', 'unlinkGoogleLogin', 'saveScenario', 'deleteScenario', 'setScenarioMark',
   'savePrep', 'saveSlotSecret', 'assignSlots', 'setSlotHope', 'submitSheet', 'setAbsence', 'setShareBusy', 'getSessionHistory', 'saveRecord', 'setPcRecord', 'exportGroup', 'promoteWaiter', 'setDmNotices', 'testDm', 'setWeekly', 'getDiscordRoles',
 ] as const;
@@ -254,6 +254,8 @@ export type ConsoleData = {
     threads: boolean;
     /** 管理者にするDiscordのロール（IDと、選んだときの名前）。決めていなければ両方空 */
     adminRole: { id: string; name: string };
+    /** ダイス（/dice）で振るゲームシステム（BCDiceのIDと名前）。決めていなければ両方空（DiceBot） */
+    diceSystem: { id: string; name: string };
   };
   seriesNotify: SeriesNotifyView[];
   /** カレンダーとの連携（本人のぶん） */
@@ -283,6 +285,14 @@ export type CalendarView = {
 export type DiscordChannel = { id: string; name: string; category: string };
 /** canEventsは、Botがイベントを作れるか（イベントに出すグループで、Botがサーバーにいるときだけ確かめる。ほかはnull） */
 export type DiscordChannelsResult = { ok: true; botReady: boolean; inGuild: boolean; channels: DiscordChannel[]; canEvents: boolean | null };
+
+/** Discordで選んで、チャンネル（スレッドも）で覚えたダイスのゲームシステム。名前とsetByは選んだときのもの */
+export type DiceChannel = { channelId: string; channelName: string; systemId: string; systemName: string; setBy: string; updatedAt: string };
+/**
+ * ダイスのゲームシステムの一覧（getDiceSystemsの返事）。readyは、運営者がBCDice-APIのサーバーを決めているか。
+ * failedは、サーバーから一覧を読めなかったか。channelsは、チャンネルごとに覚えたもの（新しい順）
+ */
+export type DiceSystemsResult = { ok: true; ready: boolean; failed: boolean; systems: { id: string; name: string }[]; channels: DiceChannel[] };
 
 /** 呼び出しの返事（書き込み）。messageは画面の吹き出しに出す。ほかは呼び出しごとに付く */
 export type RpcResult = {

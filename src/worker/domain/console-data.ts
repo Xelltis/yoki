@@ -98,6 +98,7 @@ export function consoleData(ctx: Ctx): ConsoleData {
       threads: g.threads === 1,
       eventsError: g.events_error,
       adminRole: { id: g.admin_role, name: g.admin_role_name },
+      diceSystem: { id: g.dice_system, name: g.dice_system_name },
     },
     seriesNotify: Object.keys(ctx.seriesNotify)
       .sort()

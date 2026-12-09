@@ -125,7 +125,7 @@ export async function handleComponent(env: Bindings, it: ComponentInteraction, a
 async function noData(): Promise<unknown> { return {}; }
 
 /** 「考え中」で返したあとに、本人にだけ見える返事を書き直す（Discordの決まりで、返事は3秒以内に返し、続きはこちらで書く） */
-export async function editReply(it: ComponentInteraction, content: string): Promise<void> {
+export async function editReply(it: { application_id: string; token: string }, content: string): Promise<void> {
   await discordFetch(DISCORD_API + '/webhooks/' + it.application_id + '/' + it.token + '/messages/@original', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

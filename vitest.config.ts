@@ -4,7 +4,7 @@
 // カバレッジ（npm run test:coverage）はIstanbulで測る（Workersの実行環境ではV8のカバレッジが使えない）。
 // 測るのはサーバーと共有の型だけ。画面のテストはファイルを文字として読むだけで動かさないので、画面はe2eが受け持つ
 import path from 'node:path';
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import { appVersion } from './vite.config.ts';
 

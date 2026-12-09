@@ -36,6 +36,9 @@ export type GroupRow = {
   /** 管理者にするDiscordのロールのIDと名前（決めていなければ空） */
   admin_role: string;
   admin_role_name: string;
+  /** ダイス（/dice）で振るゲームシステム（BCDiceのIDと、選んだときの名前。決めていなければ空でDiceBot） */
+  dice_system: string;
+  dice_system_name: string;
 };
 
 /**
