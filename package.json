@@ -6,7 +6,7 @@
   "description": "Yoki（TRPGの卓の予定を管理する。Cloudflare Workers + D1 + Discordログイン）",
   "type": "module",
   "engines": {
-    "node": "^22.12.0 || >=24.0.0"
+    "node": ">=26.13.0"
   },
   "scripts": {
     "predev": "wrangler d1 migrations apply DB --local",
