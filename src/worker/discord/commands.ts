@@ -3,7 +3,7 @@
 //   /yoki agenda（予定）: このサーバーのグループで、あなたの番（日程調整・キャラシ）と、これからの卓
 //   /yoki free（空き）[日付]: このサーバーのグループの、その日のメンバーの予定（全員空きか）
 // 使えるのは、このサーバーのグループのメンバー（ログインしたことがあるか、DiscordのIDを入れたメンバー）だけ。
-// ダイス（/dice。dice.ts）も、運営者がBCDice-APIのサーバーを決めていれば、ここで一緒に登録する
+// ダイス（/dice。dice.ts）も、ここで一緒に登録する。Yokiの更新でコマンドが変わったら、見回りが登録し直す（syncCommands）
 import { DISCORD_API } from '../auth/oauth';
 import type { Actor } from '../auth/guard';
 import { agendaOf } from '../domain/agenda';
@@ -16,7 +16,6 @@ import { badRequest } from '../lib/errors';
 import { addDays, fmtDateJa, jst, parseYmd, timeRange } from '../lib/jst';
 import { bookedAt, markAt, type Part } from '../../shared/parts';
 import type { AgendaItem } from '../../shared/api';
-import { serverUrl } from './bcdice';
 import { discordFetch } from './calls';
 import { COMMANDS_KEY, ensureEndpoint, putMeta } from './interactions';
 
@@ -46,7 +45,7 @@ export const COMMANDS = [
   },
 ];
 
-/** ダイスのコマンド（dice.ts）。運営者がBCDice-APIのサーバーを決めているときだけ登録する。結果はチャンネルのみんなに見せる */
+/** ダイスのコマンド（dice.ts）。結果はチャンネルのみんなに見せる */
 export const DICE_COMMAND = {
   name: 'dice',
   type: 1,
@@ -65,10 +64,11 @@ export const DICE_COMMAND = {
   ],
 };
 
-/** 登録するコマンド。ダイスはサーバーを決めているときだけ */
-export async function commandList(db: D1Database): Promise<object[]> {
-  return (await serverUrl(db)) ? [...COMMANDS, DICE_COMMAND] : COMMANDS;
-}
+/** 登録するコマンドの全部 */
+export const COMMAND_LIST = [...COMMANDS, DICE_COMMAND];
+/** metaの鍵。最後に登録したコマンドの一覧（JSON）。今の一覧と違えば、見回りが登録し直す */
+export const COMMANDS_LIST_KEY = 'discord_commands_list';
+const LIST_JSON = JSON.stringify(COMMAND_LIST);
 
 /** あなたの予定に出す行の数（Discordの文は2000文字まで） */
 const AGENDA_LINES = 15;
@@ -89,12 +89,27 @@ export async function setCommands(env: Bindings, on: boolean, origin: string): P
     return 'スラッシュコマンドを止めました。' + note;
   }
   const { appId, headers } = await ensureEndpoint(env, origin, 'スラッシュコマンド');
-  const list = await commandList(env.DB);
-  const res = await discordFetch(DISCORD_API + '/applications/' + appId + '/commands', { method: 'PUT', headers, body: JSON.stringify(list) });
+  const res = await discordFetch(DISCORD_API + '/applications/' + appId + '/commands', { method: 'PUT', headers, body: LIST_JSON });
   if (!res.ok) throw badRequest('Discordがコマンドを受け付けませんでした（HTTP ' + res.status + '）。');
   await putMeta(env.DB, COMMANDS_KEY, '1');
-  return 'スラッシュコマンド（/yoki）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。'
-    + (list.length > COMMANDS.length ? '「/dice」でダイスも振れます。' : '');
+  await putMeta(env.DB, COMMANDS_LIST_KEY, LIST_JSON);
+  return 'スラッシュコマンド（/yoki・/dice）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。「/dice 2D6」のように打つと、ダイスを振れます。';
+}
+
+/**
+ * スラッシュコマンドを使っていて、登録した一覧が今のYokiのものと違えば、登録し直す（見回りが毎時呼ぶ）。
+ * Yokiを更新してコマンドが増えたとき（/dice など）に、運営者が入れ直さなくても使えるようにするため。断られたら、次の回にまた試す
+ */
+export async function syncCommands(env: Bindings): Promise<void> {
+  const token = env.DISCORD_BOT_TOKEN;
+  if (!token || !env.DISCORD_CLIENT_ID) return;
+  const rows = (await env.DB.prepare('SELECT key, value FROM meta WHERE key IN (?1, ?2)').bind(COMMANDS_KEY, COMMANDS_LIST_KEY).all<{ key: string; value: string }>()).results;
+  const m = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  if (m[COMMANDS_KEY] !== '1' || m[COMMANDS_LIST_KEY] === LIST_JSON) return;
+  const res = await discordFetch(DISCORD_API + '/applications/' + env.DISCORD_CLIENT_ID + '/commands', {
+    method: 'PUT', headers: { Authorization: 'Bot ' + token, 'Content-Type': 'application/json' }, body: LIST_JSON,
+  });
+  if (res.ok) await putMeta(env.DB, COMMANDS_LIST_KEY, LIST_JSON);
 }
 
 /** Discordから届くコマンドの中身（使うところだけ） */

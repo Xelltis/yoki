@@ -288,11 +288,8 @@ export type DiscordChannelsResult = { ok: true; botReady: boolean; inGuild: bool
 
 /** Discordで選んで、チャンネル（スレッドも）で覚えたダイスのゲームシステム。名前とsetByは選んだときのもの */
 export type DiceChannel = { channelId: string; channelName: string; systemId: string; systemName: string; setBy: string; updatedAt: string };
-/**
- * ダイスのゲームシステムの一覧（getDiceSystemsの返事）。readyは、運営者がBCDice-APIのサーバーを決めているか。
- * failedは、サーバーから一覧を読めなかったか。channelsは、チャンネルごとに覚えたもの（新しい順）
- */
-export type DiceSystemsResult = { ok: true; ready: boolean; failed: boolean; systems: { id: string; name: string }[]; channels: DiceChannel[] };
+/** ダイスのゲームシステムの一覧（getDiceSystemsの返事。YokiのBCDiceに入っているもの）と、チャンネルごとに覚えたもの（新しい順） */
+export type DiceSystemsResult = { ok: true; systems: { id: string; name: string }[]; channels: DiceChannel[] };
 
 /** 呼び出しの返事（書き込み）。messageは画面の吹き出しに出す。ほかは呼び出しごとに付く */
 export type RpcResult = {

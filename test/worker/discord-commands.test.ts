@@ -1,7 +1,7 @@
 // Discordのスラッシュコマンド（/yoki）: 日付の読み方、あなたの予定・その日の空き、受け口、運営者の入り切り
 import { env } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { COMMANDS, type CommandInteraction, handleCommand, readDay } from '../../src/worker/discord/commands';
+import { COMMAND_LIST, type CommandInteraction, handleCommand, readDay, syncCommands } from '../../src/worker/discord/commands';
 import type { Bindings } from '../../src/worker/env';
 import { addDays, fmtDateJa } from '../../src/worker/lib/jst';
 import { call, GUILD, loginAs, makeGroup, ok, postJson, setupGroup, today } from './helpers';
@@ -165,13 +165,16 @@ describe('受け口と、運営者の入り切り', () => {
     });
     const op = await loginAs(OP, []);
     let res = await postJson('/api/admin/discord-commands', { on: true }, op);
-    expect(await res.json()).toEqual({ ok: true, message: 'スラッシュコマンド（/yoki）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。' });
+    expect(await res.json()).toEqual({ ok: true, message: 'スラッシュコマンド（/yoki・/dice）を使えるようにしました。Discordで「/yoki 予定」「/yoki 空き」と打つと、本人にだけ返事が出ます。「/dice 2D6」のように打つと、ダイスを振れます。' });
     expect(calls.map((x) => x.method + ' ' + x.url)).toEqual([
       'GET https://discord.com/api/v10/applications/@me',
       'PATCH https://discord.com/api/v10/applications/@me',
       'PUT https://discord.com/api/v10/applications/app-id/commands',
     ]);
-    expect(calls[2]!.body).toEqual(COMMANDS);
+    expect(calls[2]!.body).toEqual(COMMAND_LIST);
+    expect((calls[2]!.body as { name: string }[]).map((c) => c.name)).toEqual(['yoki', 'dice']);
+    // 登録した一覧を控える（見回りが、Yokiの更新で変わったかを見る）
+    expect(await env.DB.prepare("SELECT value FROM meta WHERE key = 'discord_commands_list'").first('value')).toBe(JSON.stringify(COMMAND_LIST));
     expect(((await (await call('/api/admin/overview', { sid: op })).json()) as { discordCommands: boolean }).discordCommands).toBe(true);
     res = await postJson('/api/admin/discord-commands', { on: false }, op);
     expect(((await res.json()) as { message: string }).message).toBe('スラッシュコマンドを止めました。');
@@ -184,6 +187,35 @@ describe('受け口と、運営者の入り切り', () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe('Discordがコマンドを受け付けませんでした（HTTP 500）。');
     expect((await postJson('/api/admin/discord-commands', { on: true }, G.admin)).status).toBe(403);
+  });
+
+  test('見回り: コマンドを使っていて、控えた一覧が今のものと違えば登録し直す。同じ・使っていない・Botが無い・断られたら、何もしない', async () => {
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    let putStatus = 200;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null });
+      return new Response('{}', { status: putStatus });
+    });
+    const list = () => env.DB.prepare("SELECT value FROM meta WHERE key = 'discord_commands_list'").first('value');
+    // 使っていない
+    await syncCommands(E);
+    expect(calls).toEqual([]);
+    // 使っていて、控えが無い（/dice の無かった版で入れた）。断られたら控えず、次の回にまた試す
+    await env.DB.prepare("INSERT INTO meta (key, value) VALUES ('discord_commands', '1')").run();
+    putStatus = 500;
+    await syncCommands(E);
+    expect(await list()).toBeNull();
+    putStatus = 200;
+    await syncCommands(E);
+    expect(calls.map((x) => x.method + ' ' + x.url)).toEqual(Array(2).fill('PUT https://discord.com/api/v10/applications/test-client/commands'));
+    expect(calls[1]!.body).toEqual(COMMAND_LIST);
+    expect(await list()).toBe(JSON.stringify(COMMAND_LIST));
+    // 同じなら呼ばない。Botのトークンが無ければ呼ばない
+    await syncCommands(E);
+    await env.DB.prepare("UPDATE meta SET value = '[]' WHERE key = 'discord_commands_list'").run();
+    await syncCommands({ ...E, DISCORD_BOT_TOKEN: '' });
+    await syncCommands({ ...E, DISCORD_CLIENT_ID: '' });
+    expect(calls).toHaveLength(2);
   });
 
   test('Botのトークンが無ければ、止めるときは印だけ外し、入れるときは断る', async () => {

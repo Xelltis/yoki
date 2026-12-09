@@ -1,16 +1,14 @@
-// Discordのダイス（/dice）。BCDiceのコマンドを、運営者が決めたBCDice-APIのサーバーで振る（bcdice.ts）。
+// Discordのダイス（/dice）。BCDiceのコマンドを、Yokiの中のBCDiceで振る（bcdice.ts）。
 //   /dice <コマンド> [システム]: 結果はチャンネルのみんなに見せる。頭にSを付けたシークレットダイスは、振ったことだけをみんなに、結果は本人にだけ見せる
 //   /dice ヘルプ: そのチャンネルのゲームシステムで使えるコマンド（本人にだけ）
 // ゲームシステムは、振るときに選んだもの ＞ そのチャンネルで覚えたもの ＞ グループで決めたもの（管理画面の「知らせ」） ＞ DiceBot。
 // 振るときに選ぶと、そのチャンネル（スレッドも1つのチャンネル）で覚え、次からはそれで振る（dice_channels）。グループのものを選ぶと、覚えたものを消す。
 // 使えるのは、このサーバーのグループのメンバーだけ（/yoki と同じ）。断るときと、振れなかったときは本人にだけ見せる
 import type { Bindings } from '../env';
-import { AppError, badRequest } from '../lib/errors';
-import { cachedSystems, DEFAULT_SYSTEM, type DiceSystem, diceSystems, normalizeServerUrl, QUICK_TIMEOUT_MS, roll, serverUrl, serverVersion, systemHelp, BCDICE_URL_KEY } from './bcdice';
+import { DEFAULT_SYSTEM, DICE_SYSTEMS, type DiceSystem, roll, systemHelp } from './bcdice';
 import { DISCORD_API } from '../auth/oauth';
 import { discordFetch } from './calls';
-import { type CommandInteraction, commandUser, type GroupRow, isBanned, memberGroups, notMember, setCommands } from './commands';
-import { buttonsState, putMeta } from './interactions';
+import { type CommandInteraction, commandUser, type GroupRow, isBanned, memberGroups, notMember } from './commands';
 
 /**
  * 返事。contentは見せる文で、ephemeralなら本人にだけ見せる。
@@ -36,10 +34,19 @@ const option = (it: CommandInteraction, name: string) => it.data?.options?.find(
 const optionText = (it: CommandInteraction, name: string) => String(option(it, name)?.value ?? '').trim();
 
 /** ゲームシステムを、IDか名前で探す（打ちかけでなく、そのものだけ） */
-function findSystem(list: DiceSystem[], v: string): DiceSystem | undefined {
+function findSystem(v: string): DiceSystem | undefined {
   const k = fold(v);
-  return list.find((s) => fold(s.id) === k) ?? list.find((s) => fold(s.name) === k);
+  return DICE_SYSTEMS.find((s) => fold(s.id) === k) ?? DICE_SYSTEMS.find((s) => fold(s.name) === k);
 }
+
+/**
+ * 候補を探す字。foldに加えて、濁点・小さい字・長音・中黒・空白の違いを無くす
+ * （BCDiceの読みは「そおとわあると」「しんくとうるふ」のように書いてあり、打つ字は「そーど」「くとぅるふ」なので）
+ */
+const loose = (s: string) =>
+  fold(s).normalize('NFD').replace(/[\u3099\u309a]/g, '').replace(/[ぁぃぅぇぉっゃゅょゎ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 1)).replace(/[ー・\s]/g, '');
+/** 候補を探すための、ゲームシステムごとのID・名前・読み（looseでそろえた字） */
+const SEARCH = DICE_SYSTEMS.map((s) => [s.id, s.name, s.sortKey].map(loose));
 
 type System = { id: string; name: string };
 
@@ -73,6 +80,9 @@ async function remember(db: D1Database, g: GroupRow, it: CommandInteraction, sav
   return '\n-# このチャンネルは、次から' + picked.name + 'で振ります';
 }
 
+/** 覚えたゲームシステムが、今のBCDiceに無いとき（BCDiceの更新で無くなったなど）の断り */
+const gone = (s: System) => 'ゲームシステムが見つかりません: ' + s.name + '\n「システム」の欄で選び直してください。';
+
 /** /dice を処理する */
 export async function handleDice(env: Bindings, it: CommandInteraction, appBase: string, now: Date): Promise<DiceReply> {
   const only = (content: string): DiceReply => ({ content, ephemeral: true });
@@ -82,20 +92,17 @@ export async function handleDice(env: Bindings, it: CommandInteraction, appBase:
   if (await isBanned(db, userId)) return only('このアカウントでは使えません。');
   const groups = await memberGroups(db, it.guild_id, userId);
   if (!groups.length) return only(notMember(appBase));
-  const base = await serverUrl(db);
-  if (!base) return only('このYokiでは、ダイスを使えません（運営者がBCDiceのサーバーを決めていません）。');
   const command = optionText(it, 'command');
   if (!command) return only('コマンドを入れてください（2D6 や CC<=50 など）。');
 
-  // ゲームシステム。選んだものは、控えた一覧で名前に直す（一覧が無ければIDとして使う）
+  // ゲームシステム。選んだものは、一覧で名前に直す
   const g = groups[0]!;
   const saved = await channelSystem(db, g.id, it.channel_id ?? '');
   let system: System = saved ?? { id: g.dice_system || DEFAULT_SYSTEM, name: g.dice_system_name || DEFAULT_SYSTEM };
   const pickedRaw = optionText(it, 'system');
   let picked: System | null = null;
   if (pickedRaw) {
-    const cache = await cachedSystems(db, base);
-    const hit = cache ? findSystem(cache.list, pickedRaw) : { id: pickedRaw, name: pickedRaw };
+    const hit = findSystem(pickedRaw);
     if (!hit) return only('ゲームシステムが見つかりません: ' + pickedRaw + '\n候補から選んでください。');
     system = picked = { id: hit.id, name: hit.name };
   }
@@ -103,19 +110,16 @@ export async function handleDice(env: Bindings, it: CommandInteraction, appBase:
   const keep = () => (picked ? remember(db, g, it, saved, picked, now) : Promise.resolve(''));
 
   if (HELP.has(command.toLowerCase())) {
-    const h = await systemHelp(base, system.id);
-    if (!h) return only('ゲームシステム「' + system.name + '」の説明を読めませんでした。少し待って、もう一度試してください。');
+    const h = await systemHelp(system.id);
+    if (!h) return only(gone(system));
     const note = await keep();
-    return only(clip('🎲 ' + h.name + 'のコマンド（このチャンネルで振るゲームシステム）\n' + (h.help || '説明はありません。'), 2000 - note.length) + note);
+    return only(clip('🎲 ' + h.name + 'のコマンド（このチャンネルで振るゲームシステム）\n' + h.help, 2000 - note.length) + note);
   }
 
-  const r = await roll(base, system.id, command);
+  const r = await roll(system.id, command);
   if (!r.ok) {
-    if (r.reason === 'command') return only('そのコマンドは、' + system.name + 'では振れません: ' + command + '\n「/dice ヘルプ」で、使えるコマンドを見られます。' + (await keep()));
-    return only(
-      r.reason === 'system' ? 'ゲームシステムが見つかりません: ' + system.id + '\n「システム」の欄で選び直してください。'
-        : 'BCDiceのサーバーが答えませんでした。少し待って、もう一度振ってください。',
-    );
+    if (r.reason === 'system') return only(gone(system));
+    return only('そのコマンドは、' + system.name + 'では振れません: ' + command + '\n「/dice ヘルプ」で、使えるコマンドを見られます。' + (await keep()));
   }
   // DiceBot（汎用）でなければ、どのゲームシステムで振ったかを小さく添える。選んでチャンネルのものを変えたら、そのことも
   const label = system.id === DEFAULT_SYSTEM ? '' : '\n-# ' + system.name;
@@ -124,16 +128,10 @@ export async function handleDice(env: Bindings, it: CommandInteraction, appBase:
   return { content: clip('🎲 ' + r.text, 2000 - label.length - note.length) + label + note, ephemeral: false };
 }
 
-/**
- * ゲームシステムの候補（打ちかけの字を、ID・名前・読みに含むもの。25件まで）。
- * 控えた一覧から出す（無いか古ければ、短く待って読む）。サーバーを決めていなければ出さない
- */
-export async function diceChoices(env: Bindings, it: CommandInteraction, now: Date): Promise<{ name: string; value: string }[]> {
-  const base = await serverUrl(env.DB);
-  if (!base) return [];
-  const list = (await diceSystems(env.DB, base, now, { timeout: QUICK_TIMEOUT_MS })) ?? [];
-  const k = fold(String(it.data?.options?.find((o) => o.focused)?.value ?? '').trim());
-  const hit = k ? list.filter((s) => [s.id, s.name, s.sortKey].some((x) => fold(x).includes(k))) : list;
+/** ゲームシステムの候補（打ちかけの字を、ID・名前・読みに含むもの。25件まで） */
+export function diceChoices(it: CommandInteraction): { name: string; value: string }[] {
+  const k = loose(String(it.data?.options?.find((o) => o.focused)?.value ?? ''));
+  const hit = k ? DICE_SYSTEMS.filter((_, i) => SEARCH[i]!.some((x) => x.includes(k))) : DICE_SYSTEMS;
   return hit.slice(0, 25).map((s) => ({ name: clip(s.name, 100), value: s.id }));
 }
 
@@ -152,34 +150,4 @@ export async function followUp(it: CommandInteraction, content: string, sleep: (
     if (res.ok) return true;
   }
   return false;
-}
-
-/**
- * ダイスのサーバーを決める・外す（運営者）。決めるときは、BCDice-APIのサーバーか確かめ、ゲームシステムの一覧を読んで控える。
- * スラッシュコマンドを使っていれば、/dice を足す・外すために、コマンドを登録し直す
- */
-export async function setDiceServer(env: Bindings, raw: string, origin: string, now: Date): Promise<string> {
-  const db = env.DB;
-  let head: string;
-  if (!raw.trim()) {
-    await putMeta(db, BCDICE_URL_KEY, '');
-    head = 'ダイス（/dice）を止めました。';
-  } else {
-    const url = normalizeServerUrl(raw);
-    if (!url) throw badRequest('BCDice-APIのサーバーのURLは、https:// で始まるURLで入れてください。');
-    const version = await serverVersion(url);
-    if (!version) throw badRequest('そのURLのBCDice-APIのサーバーが答えませんでした（' + url + '/v2/version）。URLを確かめてください。');
-    const systems = await diceSystems(db, url, now, { fresh: true });
-    if (!systems) throw badRequest('ゲームシステムの一覧を読めませんでした（' + url + '/v2/game_system）。時間をおいて、もう一度入れてください。');
-    await putMeta(db, BCDICE_URL_KEY, url);
-    head = 'ダイスのサーバーを ' + url + ' にしました（BCDice ' + version + '。ゲームシステム' + systems.length + '個）。';
-  }
-  if (!(await buttonsState(db)).commands) return head + (raw.trim() ? 'スラッシュコマンドを使うと、/dice を使えます。' : '');
-  try {
-    await setCommands(env, true, origin);
-    return head + 'Discordのコマンドを登録し直しました。';
-  } catch (e) {
-    if (e instanceof AppError) return head + 'Discordのコマンドを登録し直せませんでした（' + e.message + '）。「スラッシュコマンド」を入れ直してください。';
-    throw e;
-  }
 }

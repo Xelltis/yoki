@@ -9,7 +9,6 @@ import type { Viewer } from '../auth/session';
 import { changeGuild, deleteUser, groupDetail, listGroups, listUsers, logoutUser, overview, setBan, setGroupAdmin } from '../domain/admin';
 import { readForm, str } from '../domain/form';
 import { setCommands } from '../discord/commands';
-import { setDiceServer } from '../discord/dice';
 import { setButtons } from '../discord/interactions';
 import { deleteGroupById } from '../domain/groups';
 import { readLegal, saveLegal } from '../domain/legal';
@@ -74,14 +73,6 @@ adminRoutes.post('/api/admin/discord-commands', async (c) => {
   const on = (await readForm(c.req)).on === true;
   const message = await setCommands(c.env, on, appOrigin(c.env, c.req.url));
   audit(op, 'setDiscordCommands', on ? 'on' : 'off');
-  return c.json(done(message));
-});
-
-adminRoutes.post('/api/admin/bcdice', async (c) => {
-  const op = await requireOperator(c);
-  const url = str((await readForm(c.req)).url).trim();
-  const message = await setDiceServer(c.env, url, appOrigin(c.env, c.req.url), new Date());
-  audit(op, 'setDiceServer', url || 'off');
   return c.json(done(message));
 });
 
