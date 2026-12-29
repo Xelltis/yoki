@@ -12,9 +12,10 @@ export function spacedWords(text) {
   let fence = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim(), quoted = line.startsWith('>');
-    // 引用と箇条書きの印を外して見る
-    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line.replace(/^(?:>\s?|[-*+]\s+|\d+[.)]\s+)+/, ''));
     if (fence?.quoted && !quoted) fence = null;
+    // 始まりは、引用と箇条書きの印を外して見る。囲みの中では、その囲みを包む引用の印だけを外す（ほかはコードの中身）
+    const lead = !fence ? /^(?:>\s?|[-*+]\s+|\d+[.)]\s+)+/ : fence.quoted ? /^(?:>\s?)+/ : /^/;
+    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line.replace(lead, ''));
     if (fence) { if (mark && mark[1].startsWith(fence.mark) && !mark[2]) fence = null; continue; }
     if (mark) { fence = { mark: mark[1], quoted }; continue; }
     // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）。太字の印は外して見る
