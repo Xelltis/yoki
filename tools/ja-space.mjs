@@ -12,7 +12,7 @@ export function spacedWords(text) {
   let fence = '';
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line);
+    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line.replace(/^(?:>\s?)+/, ''));   // 引用の中の囲みも見分ける
     if (fence) { if (mark && mark[1].startsWith(fence) && !mark[2]) fence = ''; continue; }
     if (mark) { fence = mark[1]; continue; }
     // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）。太字の印は外して見る
