@@ -94,8 +94,13 @@ export function PrepModal() {
     sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { mark(key, false); toast(res.message); if (same()) done?.(); }, (e: Error) => { mark(key, false); if (same()) setMsg(e.message); else toast(e.message); });
   };
   const addSlot = () => {
-    const pos = Math.max(0, ...slots.map((x) => x.pos)) + 1;
-    setDraft(slots.concat({ pos, label: 'HO' + pos, summary: '' }));
+    // 保存してある番号は、消した枠のものでも使わない。使い回すと、消したHOの秘匿HO・割り当て・希望が、新しいHOに残る（サーバーは番号で書き換える）
+    const used = new Set([...slots, ...p.slots].map((x) => x.pos)), next = Math.max(0, ...used) + 1;
+    const pos = next <= PREP_MAX.slots ? next : Array.from({ length: PREP_MAX.slots }, (_, i) => i + 1).find((n) => !used.has(n));
+    if (!pos) { setMsg('消したHOを先に保存してから、足してください。'); return; }
+    let n = slots.length + 1;
+    while (slots.some((x) => x.label === 'HO' + n)) n++;
+    setDraft(slots.concat({ pos, label: 'HO' + n, summary: '' }));
   };
   const notify = () => {
     mark('notify', true);

@@ -300,7 +300,7 @@ await withDevServer(async (base) => {
       assert.match(await page.textContent('#prepAxeHint'), /先に保存/);
       await page.click('#prepSave');
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 1, s.id);
-      const { pos } = (await now(s.id)).slots[0];
+      let { pos } = (await now(s.id)).slots[0];
       await page.selectOption(`#prepAssign [data-assign="${pos}"] select`, 'ソラ');
       assert.equal(await page.isDisabled('#prepAxe'), true, '割り当ての書きかけ');
       await page.click('#prepAssignSave');
@@ -386,6 +386,15 @@ await withDevServer(async (base) => {
       await page.click('#prepAxe');
       assert.match(await page.textContent('#prepAxeMsg'), /ポップアップを許可/);
       await page.evaluate(() => { window.open = window.openBefore; });
+
+      // HOを消して、すぐ足し直して保存しても、消したHOの秘匿HOと割り当ては残らない
+      await page.click(`#prepSlots [data-slot="${pos}"] button[title="このHOを消す"]`);
+      await page.click('#prepAddSlot');
+      await page.click('#prepSave');
+      await until((d, a) => { const x = d.sessions.find((y) => y.id === a[0]).prep.slots; return x.length === 1 && x[0].pos !== a[1]; }, [s.id, pos]);
+      const again = (await now(s.id)).slots[0];
+      assert.deepEqual([again.label, again.secret, again.assigned], ['HO1', '', '']);
+      pos = again.pos;
 
       // 足したHOを消しておく。消したHOに秘匿HOの書きかけがあっても、保存したあとは押せる
       await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '保存しない書きかけ');
