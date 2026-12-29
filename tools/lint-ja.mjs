@@ -46,6 +46,8 @@ async function lint(file) {
   const text = readFileSync(file, 'utf8');
   // 中身は標準入力で渡す（yomiyasuは、.github/ のように点で始まるフォルダのファイルを、名前で渡すと読まない）
   const run = promisify(execFile)(python[0], [...python.slice(1), '-B', LINT, '-', '--json', ...typeOf(file)], { maxBuffer: 64 * 1024 * 1024 });
+  // 読み終わる前に止まったときは、下のawaitが理由（標準エラー）と一緒に知らせる
+  run.child.stdin.on('error', () => {});
   run.child.stdin.end(text);
   const { stdout } = await run;
   return [

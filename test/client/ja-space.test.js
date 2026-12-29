@@ -9,7 +9,11 @@ test('空白があれば、行の番号で指摘する。1文字の数字・行�
   expect(spacedWords('  - Google でログイン')).toEqual([{ line: 1, snippet: '- Google でログイン' }]);
 });
 
+test('先頭の設定（frontmatter）も見る。サイトのトップページの文は、全部そこにある', () => {
+  expect(at('---', 'title: Yoki', '    details: Google でログインできます。', '---', '本文')).toEqual([3]);
+});
+
 test('残してよい空白と、見ない所', () => {
-  expect(at('2026-10-05 10:00に始まる', '◯ と △ を付ける', '「名前 (2)」のように', '次の `npm test` を動かす', '詳しくは [Discord](./discord) を見る', '右上の <Ui icon="add">Botを招く</Ui> を押す', '「Git アカウント」を開く')).toEqual([]);
-  expect(at('---', 'title: この Yoki の説明', '---', '```', 'この Yoki のコード', '```', 'この Yoki の本文')).toEqual([7]);
+  expect(at('2026-10-05 10:00に始まる', '◯ と △ を付ける', '「名前 (2)」のように', '次の `npm test` を動かす', '詳しくは [Discord](./discord) を見る', '右上の <Ui icon="add">Botを招く</Ui> を押す', '「Git アカウント」を開く', '10月9日 21:00に始まる', '10月9日 21時に始まる', 'S012 灰色の図書館を開く')).toEqual([]);
+  expect(at('```', 'この Yoki のコード', '```', 'この Yoki の本文')).toEqual([4]);
 });
