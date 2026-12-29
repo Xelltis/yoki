@@ -153,7 +153,7 @@ npm run site:build   組み立てる（website/.vitepress/dist/）
 
 ## 書くときの決まり
 
-**日本語は[yomiyasu](https://github.com/nanaism/yomiyasu)の書き方にそろえる。** 英数字の前後に半角空白を入れない（「Googleでログイン」「1つ」）。画面の文・文書・コミットの説明のどれも同じ。ただし、日付と時刻・IDと名前のような区切りの空白と、絵文字のあとの空白は残す。Markdownの文書は `npm run lint:ja`（`tools/lint-ja.mjs`）が、`tools/yomiyasu/` に置いたyomiyasuの検査（`yomiyasu_lint.py`。Python 3の標準ライブラリだけで動く）で確かめ、指摘があれば止まる。lefthookはコミットするMarkdownを、`npm run lint` とCIは全部を確かめる。検査を新しいバージョンにするときは、本家の `scripts/yomiyasu_lint.py` と `LICENSE` をそのまま置き換える。Claude Codeには、yomiyasuのプラグイン（`.claude/settings.json`）が入る。
+**日本語は[yomiyasu](https://github.com/nanaism/yomiyasu)の書き方にそろえる。** 英数字の前後に半角空白を入れない（「Googleでログイン」「1つ」）。画面の文・文書・コミットの説明のどれも同じ。ただし、日付と時刻・IDと名前のような区切りの空白と、絵文字のあとの空白は残す。Markdownの文書は `npm run lint:ja`（`tools/lint-ja.mjs`）が、`tools/yomiyasu/` に置いたyomiyasuの検査（`yomiyasu_lint.py`。Python 3の標準ライブラリだけで動く）で確かめ、指摘があれば止まる。見直しの候補（info）と、同じ文末の続きでは止めない。文末を散らすためだけに書き換えると、意味の取りにくい文になるため。画面に出している名前が指摘されたら、`.yomiyasu-words/allow.txt` に足す。lefthookはコミットするMarkdownを、`npm run lint` とCIは全部を確かめる。検査を新しいバージョンにするときは、本家の `scripts/` の `yomiyasu_lint.py`・`markdown_visibility.py` と、`LICENSE`・`UNICODE-LICENSE.txt` をそのまま置き換え、`npm run notices` で断り書きを書き出し直す。Claude Codeには、yomiyasuのプラグイン（`.claude/settings.json`）が入る。
 
 **日付は日本時間で扱う。** WorkersはUTCで動く。日付と時刻は `src/worker/lib/jst.ts` を使い、`new Date(y, m, d)` や `getHours()` は使わない。
 
