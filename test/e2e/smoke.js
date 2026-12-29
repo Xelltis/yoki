@@ -121,6 +121,8 @@ await withDevServer(async (base) => {
       assert.match(await page.textContent('#dayTitle'), /日を選んでください/);
       await page.click(`.cal .day[data-day="${s.date}"]`);
       assert.match(await page.textContent('#dayBody'), /連れて帰る/);
+      // 卓は5日後なので、月末には来月が開いている。今月に戻してから確かめる
+      await page.click('#todayBtn');
       const month = await page.textContent('#monthLabel');
       await page.click('#next');
       assert.notEqual(await page.textContent('#monthLabel'), month);
