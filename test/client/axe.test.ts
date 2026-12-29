@@ -1,7 +1,7 @@
 // ユドナリウムAxeに卓を渡す（src/client/features/console/model/axe.ts）。秘匿HOを渡すので、渡す相手の確かめを1つずつ見る。形（v1）はAxeと約束している
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ConsoleData, ConsoleSession } from '../../src/shared/api';
-import { AXE_WAIT_MS, type AxeResult, axeOpenUrl, axeSession, handToAxe } from '../../src/client/features/console/model/axe';
+import { AXE_SLOW_MS, AXE_WAIT_MS, axeOpenUrl, axeSession, axeSessionNow, handToAxe } from '../../src/client/features/console/model/axe';
 
 const AXE = 'https://example.com/axe/';
 const AXE_ORIGIN = 'https://example.com';
@@ -23,7 +23,7 @@ const session = {
 } as unknown as ConsoleSession;
 const data = {
   title: 'テストの卓', appUrl: YOKI + '/g/abc/', scenarios: [{ id: '1', system: 'ほか' }, { id: '2', system: 'クトゥルフ神話TRPG' }],
-  members: [{ name: 'ソラ', discordId: '400000000000000011' }],
+  me: { name: 'レン' }, sessions: [session], members: [{ name: 'ソラ', discordId: '400000000000000011' }],
 } as unknown as ConsoleData;
 
 test('渡す中身。名前は画面のまま。決まっていない所は空。DiscordのID・希望・メモは入れない', () => {
@@ -46,6 +46,16 @@ test('渡す中身。名前は画面のまま。決まっていない所は空�
   expect(axeSession(data, { ...session, scenarioId: '' }, 'n1').session.system).toBe('');
 });
 
+test('渡す直前に読み直した卓から作る。卓が無い・GMでない・読めない秘匿HOがあるときは、理由を投げる', () => {
+  expect(axeSessionNow(data, 'S012', 'n1')).toEqual(axeSession(data, session, 'n1'));
+  const as = (name: string) => ({ ...data, me: { ...data.me, name } });
+  expect(axeSessionNow(as('ミナト'), 'S012', 'n1').session.id).toBe('S012');   // 共同GM
+  expect(() => axeSessionNow(as('ソラ'), 'S012', 'n1')).toThrow('GMではなくなりました');
+  expect(() => axeSessionNow(data, 'S099', 'n1')).toThrow('卓が消されたか');
+  const hidden = { ...session, prep: { ...session.prep, slots: [slot(1, { secret: null, hasSecret: true })] } } as ConsoleSession;
+  expect(() => axeSessionNow({ ...data, sessions: [hidden] }, 'S012', 'n1')).toThrow('読めない秘匿HO');
+});
+
 test('HOは12個まで', () => {
   const many = { ...session, prep: { ...session.prep, slots: Array.from({ length: 14 }, (_, i) => slot(i + 1)) } } as ConsoleSession;
   expect(axeSession(data, many, 'n').slots.map((x) => x.pos)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -58,7 +68,7 @@ test('開くURL。下の階層のパスを残し、合言葉とYokiのoriginだ�
 /** 押してから返事を受けるまでの、windowの代わり。readは、渡す中身を読む処理（ふだんはすぐ読める） */
 function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof axeSession>> = (nonce) => Promise.resolve(axeSession(data, session, nonce))) {
   const sent: { message: unknown; to: string }[] = [];
-  const results: AxeResult[] = [];
+  const results: string[] = [];
   const hears = new Set<(ev: unknown) => void>();
   const win = { postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
   const open = vi.fn((_url: string, _target: string) => (opened ? win : null));
@@ -68,11 +78,11 @@ function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof
     removeEventListener: (_: string, f: (ev: unknown) => void) => { hears.delete(f); },
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => { clearTimeout(t); },
   };
-  handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, (r) => { results.push(r); });
+  const cancel = handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, { slow: () => { results.push('slow'); }, done: (r, reason) => { results.push(r + reason); } });
   const nonce = new URLSearchParams(open.mock.calls[0]![0].split('#from-yoki?')[1]).get('n')!;
   const ready = { type: 'axe:ready', v: 1, nonce };
   return {
-    sent, results, hears, win, open, nonce, ready,
+    sent, results, hears, win, open, nonce, ready, cancel,
     hear: (ev: { origin?: string; source?: unknown; data?: unknown }) => { for (const f of hears) f({ origin: AXE_ORIGIN, source: win, data: ready, ...ev }); },
   };
 }
@@ -127,16 +137,40 @@ test('origin・窓・合言葉・種類・バージョンのどれかが違え�
   expect(p.sent).toHaveLength(1);
 });
 
-test('15秒返事が無ければやめる。そのあとに届いても渡さない', async () => {
+test('15秒返事が無ければ知らせて、待ち続ける。遅れて届いた返事にも渡す', async () => {
   const p = press();
-  vi.advanceTimersByTime(AXE_WAIT_MS - 1);
+  vi.advanceTimersByTime(AXE_SLOW_MS - 1);
   expect(p.results).toEqual([]);
   vi.advanceTimersByTime(1);
-  expect(p.results).toEqual(['timeout']);
+  expect(p.results).toEqual(['slow']);
+  p.hear({});
+  await flush();
+  expect(p.sent).toHaveLength(1);
+  vi.advanceTimersByTime(AXE_WAIT_MS);
+  expect(p.results).toEqual(['slow', 'sent']);
+});
+
+test('2分返事が無ければやめる。そのあとに届いても渡さない', async () => {
+  const p = press();
+  vi.advanceTimersByTime(AXE_WAIT_MS);
+  expect(p.results).toEqual(['slow', 'timeout']);
   expect(p.hears.size).toBe(0);
   p.hear({});
   await flush();
   expect(p.sent).toEqual([]);
+});
+
+test('待つのをやめたら、返事が来ても渡さず、何も知らせない。読んでいる途中でも同じ', async () => {
+  const a = press();
+  a.cancel();
+  a.hear({});
+  const wait = deferred();
+  const b = press(true, () => wait.promise);
+  b.hear({});
+  b.cancel();
+  wait.resolve(axeSession(data, session, b.nonce));
+  await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
+  for (const p of [a, b]) expect([p.sent, p.results, p.hears.size]).toEqual([[], [], 0]);
 });
 
 test('窓を開けなければ、待たずに知らせる。渡す中身も読まない', () => {
@@ -149,15 +183,15 @@ test('窓を開けなければ、待たずに知らせる。渡す中身も読�
   expect(p.results).toEqual(['blocked']);
 });
 
-test('渡す中身は、窓を開いてから読む。返事が先に来ても、読み終わってから1回だけ渡す', async () => {
+test('渡す中身は、返事が来てから読む。読むのに時間がかかっても、1回だけ渡す', async () => {
   const wait = deferred();
-  const p = press(true, () => wait.promise);
-  p.hear({}); p.hear({});
+  const read = vi.fn(() => wait.promise);
+  const p = press(true, read);
   await flush();
-  expect([p.sent, p.results]).toEqual([[], []]);
-  // 返事は来ているので、読むのが遅くても「返事がありません」にはしない
+  expect(read).not.toHaveBeenCalled();
+  p.hear({}); p.hear({});
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
-  expect(p.results).toEqual([]);
+  expect([read.mock.calls.length, p.sent, p.results]).toEqual([1, [], []]);
   wait.resolve(axeSession(data, { ...session, name: '読み直した名前' }, p.nonce));
   await flush();
   expect(p.sent).toHaveLength(1);
@@ -165,14 +199,9 @@ test('渡す中身は、窓を開いてから読む。返事が先に来ても�
   expect(p.results).toEqual(['sent']);
 });
 
-test('渡す中身を読めなければ、何も渡さずに知らせる。返事の前でも後でも同じ', async () => {
-  for (const first of ['返事', '失敗']) {
-    const wait = deferred();
-    const p = press(true, () => wait.promise);
-    if (first === '返事') p.hear({}); else wait.reject(new Error('読めない'));
-    await flush();
-    if (first === '返事') wait.reject(new Error('読めない')); else p.hear({});
-    await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
-    expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread'], 0]);
-  }
+test('渡す中身を読めなければ、何も渡さずに理由を知らせる', async () => {
+  const p = press(true, () => Promise.reject(new Error('通信できませんでした。')));
+  p.hear({});
+  await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
+  expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread通信できませんでした。'], 0]);
 });

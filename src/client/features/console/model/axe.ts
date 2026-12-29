@@ -3,10 +3,13 @@
 // 合言葉の付いた返事が来たら、その窓へpostMessageで1回だけ送る。Yokiのページに Cross-Origin-Opener-Policy を付けると渡せなくなる。
 // 形（v1）はAxeと約束している。欄を増やすだけならvは1のまま（Axeは知らない欄を読まない）。意味を変えるときはvを上げ、Axeも同時に直す
 import { type ConsoleData, type ConsoleSession, PREP_MAX } from '../../../../shared/api';
-import { gmsOf } from '../../../../shared/gm';
+import { gmsOf, isGm } from '../../../../shared/gm';
+import { byId, me } from './model';
 
-/** Axeの返事を待つ時間 */
-export const AXE_WAIT_MS = 15_000;
+/** これだけ待っても返事が無ければ、まだ来ないことを知らせる（待つのは続ける。Axeの読み込みに時間がかかることがあるため） */
+export const AXE_SLOW_MS = 15_000;
+/** 返事を待つのをやめるまでの時間 */
+export const AXE_WAIT_MS = 120_000;
 
 /** Axeに渡す卓。人は、Yokiの画面に出している名前で渡す（DiscordのIDは渡さない） */
 export type AxeSession = {
@@ -45,6 +48,17 @@ export function axeSession(d: ConsoleData, s: ConsoleSession, nonce: string): Ax
   };
 }
 
+/**
+ * 渡す直前に読み直した画面データから、渡す卓を作る。渡せなければ、理由（画面に出す文）を投げる。
+ * 名前がGMと同じでも秘匿HOを読めない人がいる（グループから外れ、同じ名前で入り直した人）。空の秘匿HOを渡して済んだことにしない
+ */
+export function axeSessionNow(d: ConsoleData, id: string, nonce: string): AxeSession {
+  const s = byId(d, id);
+  if (!s || !isGm(s, me(d))) throw new Error('卓が消されたか、あなたがこの卓のGMではなくなりました。');
+  if (s.prep.slots.some((x) => x.hasSecret && x.secret === null)) throw new Error('この卓に、あなたが読めない秘匿HOがあります。');
+  return axeSession(d, s, nonce);
+}
+
 /** 開くAxeのURL。卓の中身は載せない */
 export function axeOpenUrl(axeUrl: string, origin: string, nonce: string): string {
   return axeUrl + '#from-yoki?' + new URLSearchParams({ v: '1', o: origin, n: nonce }).toString();
@@ -59,28 +73,35 @@ function isReady(data: unknown, nonce: string): boolean {
 type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | 'setTimeout' | 'clearTimeout'> & { location: { origin: string } };
 
 /**
- * Axeを新しいタブで開き、返事が来たら卓を渡す。押した処理の中で、そのまま呼ぶ（待ってから呼ぶと、ブラウザが窓を止める）。
- * 渡す中身は、窓を開いてからreadで読む（画面のデータは、ほかのGMの変更などが入っていないことがあるため）。doneを呼ぶのは1回だけ。返事は、Axeのorigin・開いた窓・合言葉の3つがそろったものだけを受け、ほかは黙って捨てる
+ * Axeを新しいタブで開き、返事が来たら、卓の中身をreadで読んで渡す。押した処理の中で、そのまま呼ぶ（待ってから呼ぶと、ブラウザが窓を止める）。
+ * 読むのを返事のあとにするのは、画面のデータには、ほかのGMの変更などが入っていないことがあるため。
+ * 返事は、Axeのorigin・開いた窓・合言葉の3つがそろったものだけを受け、ほかは黙って捨てる。
+ * 返すのは、待つのをやめる関数（押し直したときに使う。呼んだあとは、何も渡さず、onも呼ばない）
  */
-export function handToAxe(host: Host, axeUrl: string, read: (nonce: string) => Promise<AxeSession>, done: (result: AxeResult) => void): void {
+export function handToAxe(
+  host: Host, axeUrl: string, read: (nonce: string) => Promise<AxeSession>,
+  /** slowは返事がなかなか来ないとき（まだ待っている）、doneは終わったときに1回だけ。reasonはunreadの理由 */
+  on: { slow: () => void; done: (result: AxeResult, reason: string) => void },
+): () => void {
   const nonce = crypto.randomUUID();
   const axeOrigin = new URL(axeUrl).origin;
   // noopenerを付けると、窓をつかめず渡せない
   const win = host.open(axeOpenUrl(axeUrl, host.location.origin, nonce), '_blank');
-  if (!win) { done('blocked'); return; }
+  if (!win) { on.done('blocked', ''); return () => {}; }
   let over = false;
-  const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(timer); };
-  const end = (result: AxeResult) => { if (!over) { over = true; stop(); done(result); } };
+  const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(slow); host.clearTimeout(limit); };
+  const end = (result: AxeResult, reason = '') => { if (!over) { over = true; stop(); on.done(result, reason); } };
   const hear = (ev: MessageEvent) => {
     if (ev.origin !== axeOrigin || ev.source !== win || !isReady(ev.data, nonce)) return;
     stop();
-    void message.then((m) => {
-      if (!m || over) return;
-      win.postMessage(m, axeOrigin);
+    read(nonce).then((message) => {
+      if (over) return;
+      win.postMessage(message, axeOrigin);
       end('sent');
-    });
+    }, (e: unknown) => { end('unread', e instanceof Error ? e.message : String(e)); });
   };
-  const timer = host.setTimeout(() => { end('timeout'); }, AXE_WAIT_MS);
+  const slow = host.setTimeout(on.slow, AXE_SLOW_MS);
+  const limit = host.setTimeout(() => { end('timeout'); }, AXE_WAIT_MS);
   host.addEventListener('message', hear);
-  const message = read(nonce).catch(() => { end('unread'); return null; });
+  return () => { over = true; stop(); };
 }
