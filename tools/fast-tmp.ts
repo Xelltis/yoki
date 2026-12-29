@@ -11,7 +11,8 @@ const FREE_MB = 512;
 
 function base(): string {
   // 置き場所を決めて動かした人のものは変えない
-  if (process.env.TMPDIR || process.platform !== 'linux') return os.tmpdir();
+  if (process.env.TMPDIR) return process.env.TMPDIR;
+  if (process.platform !== 'linux') return os.tmpdir();
   try {
     fs.accessSync(SHM, fs.constants.W_OK);
     const s = fs.statfsSync(SHM);
@@ -25,14 +26,19 @@ function alive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
 }
 
+/** 消す。消せなくても進む（置き場所を分け合うほかの利用者のもの、子のプロセスがまだ書いているもの。残ったら、次に作るときにまた消す） */
+function remove(dir: string): void {
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* 次に消す */ }
+}
+
 /** 一時フォルダを作る。このプロセスが終わると消える。強制終了で消し残したもの（持ち主のプロセスがもう無いもの）も、次に作るときに消す */
 export function fastTmp(name: string): string {
   const dir = base(), prefix = 'yoki-' + name + '-';
   for (const f of fs.readdirSync(dir)) {
     const pid = f.startsWith(prefix) ? Number(f.slice(prefix.length).split('-')[0]) : 0;
-    if (pid && !alive(pid)) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+    if (pid && !alive(pid)) remove(path.join(dir, f));
   }
   const made = fs.mkdtempSync(path.join(dir, prefix + process.pid + '-'));
-  process.once('exit', () => { fs.rmSync(made, { recursive: true, force: true }); });
+  process.once('exit', () => { remove(made); });
   return made;
 }
