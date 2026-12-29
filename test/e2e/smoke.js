@@ -351,6 +351,7 @@ await withDevServer(async (base) => {
       assert.equal(page.url(), before);
       assert.equal(await page.evaluate(() => history.length), depth, 'Yokiの履歴も増えない');
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepAxeHint'), /送りました/, '送ったことが、吹き出しが消えたあとも分かる');
       await win.close();
 
       // 待っているあいだに書き始めたら、保存するまで渡さない

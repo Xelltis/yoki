@@ -11,6 +11,7 @@ const TEXT = {
   drafting: '保存していないHOの書きかけがあります。先に保存してください。',
   waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
   reading: 'Axeから返事が来ました。渡す内容を読んでいます。この窓を閉じると、渡すのをやめます。',
+  sent: 'Axeに卓を送りました。Axeの画面で確かめてください。もう一度押すと、新しい窓で開きます。',
   slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、この窓を開いたまま待ってください。',
   blocked: 'Axeの窓を開けませんでした。ブラウザで、このページのポップアップを許可してから、もう一度押してください。',
   timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。続くときは、Yokiの運営者に、Axeのアドレスの設定を確かめてもらってください。',
@@ -21,8 +22,8 @@ const TEXT = {
 /** draftingは、HOの枠・割り当て・秘匿HOに、保存していない書きかけがあるか（渡すのは保存した中身なので、先に保存してもらう） */
 export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; drafting: boolean }) {
   const { sync } = useConsole();
-  /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、readingは返事が来て中身を読んでいる、'' は何もしていない */
-  const [state, setState] = useState<'' | 'waiting' | 'slow' | 'reading'>('');
+  /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、readingは返事が来て中身を読んでいる、sentは送った、'' は何もしていない */
+  const [state, setState] = useState<'' | 'waiting' | 'slow' | 'reading' | 'sent'>('');
   const [failed, setFailed] = useState('');
   // 書きかけがあって渡さなかった文は、保存したら消す
   if (!drafting && failed.startsWith(TEXT.drafting)) setFailed('');
@@ -47,7 +48,8 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
       slow: () => { setState('slow'); setFailed(TEXT.slow); },
       heard: () => { setState('reading'); setFailed(''); },
       done: (result, reason) => {
-        setState('');
+        // 送ったことは、文でも残す（吹き出しは、Axeの窓が前に出ているあいだに消えるため）
+        setState(result === 'sent' ? 'sent' : '');
         setFailed(result === 'sent' ? '' : reason + TEXT[result]);
         // Axeが受け取ったかは分からない（受け取りの返事は約束に無い）ので、渡したとは言い切らない
         if (result === 'sent') toast('Axeに卓を送りました。Axeの画面で確かめてください');
@@ -59,7 +61,7 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
       <button type="button" className="btn justify-self-start" id="prepAxe" disabled={drafting || state === 'waiting' || state === 'reading'} aria-describedby="prepAxeHint" onClick={open}>
         <Icon name="open_in_new" size="sm" />Axeで部屋を用意する
       </button>
-      <p className="hint m-0" id="prepAxeHint">{drafting ? TEXT.drafting : state === 'reading' ? TEXT.reading : state ? TEXT.waiting : TEXT.hint}</p>
+      <p className="hint m-0" id="prepAxeHint">{drafting ? TEXT.drafting : state === 'slow' ? TEXT.waiting : state ? TEXT[state] : TEXT.hint}</p>
       <div className="text-err-text empty:hidden" id="prepAxeMsg" role="alert">{failed}</div>
     </div>
   );
