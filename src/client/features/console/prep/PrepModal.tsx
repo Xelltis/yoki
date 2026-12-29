@@ -74,7 +74,9 @@ export function PrepModal() {
 
   const run = (key: string, fn: RpcName, form: Record<string, unknown>, done?: () => void) => {
     setBusy(key); setMsg('');
-    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { setBusy(''); toast(res.message); done?.(); }, (e: Error) => { setBusy(''); setMsg(e.message); });
+    // 返事を待つあいだに、窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけには触らない（開き直すと、書きかけは空から始まる）
+    const same = () => ui.get().prep?.seq === req?.seq;
+    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { setBusy(''); toast(res.message); if (same()) done?.(); }, (e: Error) => { setBusy(''); if (same()) setMsg(e.message); else toast(e.message); });
   };
   const setSlots = (next: SlotDraft[]) => setDraft({ slots: next, due });
   const addSlot = () => {
