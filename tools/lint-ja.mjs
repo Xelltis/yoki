@@ -57,7 +57,7 @@ async function lint(file) {
 /** 全部のファイルの、英数字の前後の半角空白。断り書き（npm run noticesが書き出す）には英字の名前がそのまま入るので、見ない */
 async function spaces() {
   const targets = files.filter((f) => f !== 'THIRD_PARTY_NOTICES.md');
-  const { stdout } = await promisify(execFile)(python[0], [...python.slice(1), '-B', 'tools/ja_space.py', ...targets]);
+  const { stdout } = await promisify(execFile)(python[0], [...python.slice(1), '-B', 'tools/ja_space.py', ...targets], { maxBuffer: 64 * 1024 * 1024 });
   return new Map(JSON.parse(stdout).map((found, i) => [targets[i], found.map(([line, snippet]) => ({ line, snippet, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' }))]));
 }
 
