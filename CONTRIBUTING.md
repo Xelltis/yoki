@@ -203,6 +203,6 @@ typeは、バージョンの上げ方と、各地のYokiの「更新」に出る
 
 コミットのtypeがバージョンの上げ方を決めるので、typeを正しく付ける。各地のYokiは、バージョンを飛ばして上げることがある。表の変更（`migrations/`）は、前のバージョンから順に当たれば動くように書く。
 
-`semantic-release` と、見出しを日本語にする `conventional-changelog-conventionalcommits` は開発用の依存に入れる。手元で `GITHUB_TOKEN=$(gh auth token) npx semantic-release --dry-run --no-ci` とすると、次のバージョンと変わったことの一覧を、何も作らずに確かめられる。`conventional-changelog-conventionalcommits` は、semantic-releaseが使う書き出しの部品と同じ世代（今は9）にそろえる（10はsemantic-release 25では動かない）。
+`semantic-release` と、見出しを日本語にする `conventional-changelog-conventionalcommits` は開発用の依存に入れる。手元で `GITHUB_TOKEN=$(gh auth token) npx semantic-release --dry-run --no-ci` とすると、次のバージョンと変わったことの一覧を、何も作らずに確かめられる。`conventional-changelog-conventionalcommits` は、semantic-releaseが使う書き出しの部品（`conventional-changelog-writer`）で描けるバージョンにする（今の10は、semantic-release 26で描ける）。一覧に出さないtypeは、`.releaserc.json` に `"effect": "hidden"` と書く（9までの `"hidden": true` は、10では無視されて一覧に出てしまう）。
 
 npm auditは0件に保つ。semantic-releaseが抱える2つは、`tools/shims/` の差し替えに替えている（`package.json` の `overrides`）。`micromatch` は直ったバージョンの無い `braces` に頼るので、同じ呼び方を `picomatch` で動かすものに替える。`@semantic-release/npm` はnpm本体を同梱し、その中の部品が指摘されるので、何もしないものに替える（npmには公開しない。`.releaserc.json` でプラグインを決めているので、ふだんは読み込まれない）。semantic-releaseを上げたら、`npm audit` と `--dry-run` で確かめる。
