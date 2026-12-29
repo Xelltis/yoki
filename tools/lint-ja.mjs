@@ -10,6 +10,7 @@
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { spacedWords } from './ja-space.mjs';
 
@@ -17,7 +18,8 @@ const LINT = 'tools/yomiyasu/yomiyasu_lint.py';
 const NOT_STOP = new Set(['sentence_end_repetition']);
 /** 使い方と設置のページは手順書なので、箇条書きの割合を見ない（yomiyasuの種類「manual」） */
 const typeOf = (file) => (/^website\/(guide|setup)\//.test(file) ? ['--doc-type', 'manual'] : []);
-const args = process.argv.slice(2).filter((f) => f.endsWith('.md'));
+// ./ や絶対の道で渡されても、リポジトリの直下からの道にそろえる（下の決まりは道で見分ける）
+const args = process.argv.slice(2).filter((f) => f.endsWith('.md')).map((f) => path.relative(process.cwd(), path.resolve(f)).split(path.sep).join('/'));
 const files = (args.length ? args : execFileSync('git', ['ls-files', '*.md'], { encoding: 'utf8' }).split('\n'))
   .filter((f) => f && !f.startsWith('tools/yomiyasu/'));
 
