@@ -337,10 +337,13 @@ await withDevServer(async (base) => {
       assert.match(await page.textContent('#prepAxeMsg'), /ポップアップを許可/);
       await page.evaluate(() => { window.open = window.openBefore; });
 
-      // あとの手順のために、足したHOを消しておく
+      // 足したHOを消しておく。消したHOに秘匿HOの書きかけがあっても、保存したあとは押せる
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '保存しない書きかけ');
+      assert.equal(await page.isDisabled('#prepAxe'), true);
       await page.click(`#prepSlots [data-slot="${pos}"] button[title="このHOを消す"]`);
       await page.click('#prepSave');
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 0, s.id);
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
       await page.click('#prepClose');
       await page.waitForSelector('#prepModal', { state: 'hidden' });
     });

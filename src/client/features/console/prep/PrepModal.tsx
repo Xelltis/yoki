@@ -81,6 +81,12 @@ export function PrepModal() {
     const pos = Math.max(0, ...slots.map((x) => x.pos)) + 1;
     setSlots(slots.concat({ pos, label: 'HO' + pos, summary: '' }));
   };
+  /** 消したHOの書きかけ（割り当て・秘匿HO）を捨てる。残すと、同じ番号で足し直したHOに出てしまう */
+  const forgetGone = (kept: SlotDraft[]) => {
+    const pick = <T,>(m: Record<number, T>) => Object.fromEntries(Object.entries(m).filter(([pos]) => kept.some((x) => x.pos === +pos))) as Record<number, T>;
+    setSecrets(pick);
+    setAssign((cur) => { const n = pick(cur ?? {}); return Object.keys(n).length ? n : null; });
+  };
   const notify = () => {
     setBusy('notify');
     void discordSend(sync, { kind: 'prep', id: s.id, me: mine }, () => {}).then(({ ok, r }) => { setBusy(''); toast(ok ? 'Discordに準備を知らせました' : failToast(r)); });
@@ -126,7 +132,7 @@ export function PrepModal() {
                 <input type="date" id="prepDue" value={due} onChange={(ev) => setDraft({ slots, due: ev.target.value })} />
               </div>
               <button type="button" className="btn primary ml-auto" id="prepSave" disabled={!draft || busy === 'save'}
-                onClick={() => run('save', 'savePrep', { slots, sheetDue: due }, () => setDraft(null))}>HOと締め切りを保存</button>
+                onClick={() => run('save', 'savePrep', { slots, sheetDue: due }, () => { setDraft(null); forgetGone(slots); })}>HOと締め切りを保存</button>
             </div>
           </div>
         ) : (
@@ -226,7 +232,7 @@ export function PrepModal() {
         </div>
 
         {/* ユドナリウムAxeに卓を渡す（運営者がAxeのアドレスを置いたYokiだけ。秘匿HOも渡すので、管理者というだけの人には出さない） */}
-        {isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={!!draft || !!assign || Object.keys(secrets).length > 0} />}
+        {isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={!!draft || p.slots.some((x) => x.pos in (assign ?? {}) || x.pos in secrets)} />}
 
         <div className={formActions}>
           <div className="btns mt-0">
