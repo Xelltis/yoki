@@ -3,7 +3,7 @@
 // 上げるときは、本家のscripts/の2つと、LICENSE・UNICODE-LICENSE.txtを写し、npm run noticesで断り書きを書き出し直す。
 //   node tools/lint-ja.mjs            … Gitに入っているMarkdownを全部（README・CLAUDE.md・docs・サイトの本文）
 //   node tools/lint-ja.mjs a.md b.md  … 渡したファイルだけ（lefthookがコミットするMarkdownを渡す）
-// 英数字の前後の半角空白も見る（ja-space.mjs。yomiyasuの規則には無い）。
+// 英数字の前後の半角空白も見る（ja_space.py。yomiyasuの規則には無い）。
 // 指摘（warn・error）が1件でもあれば止まる。info（読点・直訳語・「AではなくB」などの見直しの候補）は止めない。
 // 同じ文末の続き（sentence_end_repetition）も止めない。止めると、「〜する仕組みです」のように文末だけを変えた、意味の取りにくい文が増えたため
 // Python 3が要る（python3・python・py -3の順に探す）。無ければ、CIでは止まり、手元では断って飛ばす（CIが確かめる）
@@ -12,7 +12,6 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { spacedWords } from './ja-space.mjs';
 
 const LINT = 'tools/yomiyasu/yomiyasu_lint.py';
 const NOT_STOP = new Set(['sentence_end_repetition']);
@@ -52,29 +51,32 @@ async function lint(file) {
   run.child.stdin.on('error', () => {});
   run.child.stdin.end(text);
   const { stdout } = await run;
-  return [
-    ...JSON.parse(stdout).findings.filter((f) => f.severity !== 'info' && !NOT_STOP.has(f.rule)),
-    // 断り書き（npm run noticesが書き出す）には、英字の名前がそのまま入る
-    ...(file === 'THIRD_PARTY_NOTICES.md' ? [] : spacedWords(text)).map((f) => ({ ...f, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' })),
-  ];
+  return JSON.parse(stdout).findings.filter((f) => f.severity !== 'info' && !NOT_STOP.has(f.rule));
+}
+
+/** 全部のファイルの、英数字の前後の半角空白。断り書き（npm run noticesが書き出す）には英字の名前がそのまま入るので、見ない */
+async function spaces() {
+  const targets = files.filter((f) => f !== 'THIRD_PARTY_NOTICES.md');
+  const { stdout } = await promisify(execFile)(python[0], [...python.slice(1), '-B', 'tools/ja_space.py', ...targets]);
+  return new Map(JSON.parse(stdout).map((found, i) => [targets[i], found.map(([line, snippet]) => ({ line, snippet, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' }))]));
 }
 
 // 1つに0.2秒ほどかかるので、並べて動かす（出すのはファイルの順）
 const results = [];
 let next = 0;
-await Promise.all(Array.from({ length: Math.min(8, availableParallelism(), files.length) }, async () => {
+const [spaced] = await Promise.all([spaces(), ...Array.from({ length: Math.min(8, availableParallelism(), files.length) }, async () => {
   while (next < files.length) {
     const i = next++;
     results[i] = await lint(files[i]);
   }
-})).catch((e) => {
+})]).catch((e) => {
   console.error(e.stderr || String(e));
   process.exit(2);
 });
 
 let count = 0;
 files.forEach((file, i) => {
-  for (const f of results[i]) {
+  for (const f of [...results[i], ...spaced.get(file) ?? []].sort((a, b) => a.line - b.line)) {
     count++;
     console.log(`${file}:${f.line} [${f.rule}] ${f.message}\n  > ${f.snippet}`);
   }

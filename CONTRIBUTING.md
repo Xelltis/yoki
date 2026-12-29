@@ -64,7 +64,7 @@ website/           サイト（VitePress。GitHub Pages に公開する）。紹
 docs/              作りの説明（architecture.md）と、公開と更新の仕組み（deployment.md）
 wrangler.jsonc     Worker の設定（D1・cron）。公開する Cloudflare ごとの値（D1 の ID など）は書かない
 vite.config.ts     開発サーバーと組み立て。公開のときに、Cloudflare ごとの値を組み立てた設定に入れる
-tools/lint-ja.mjs  文書の日本語の検査（yomiyasu。tools/yomiyasu/ に本家のまま置いたものを動かす。英数字の前後の空白は ja-space.mjs で見る）
+tools/lint-ja.mjs  文書の日本語の検査（yomiyasu。tools/yomiyasu/ に本家のまま置いたものを動かす。英数字の前後の空白は ja_space.py で見る）
 tools/shims/       npm audit に出る部品の差し替え（package.json の overrides）
 tools/icons.ts     アイコン（unplugin-icons）の決まり。使ってよい集まりとライセンス、SVG を React の部品にする変換（アプリとサイトで使う）
 tools/release/     バージョンを出すときに package.json のバージョンを書き換えてコミットする（semantic-release のプラグイン）
