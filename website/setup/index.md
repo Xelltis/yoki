@@ -19,7 +19,7 @@ Yokiは、だれでも自分のCloudflareに設置して公開できます。設
 
 GitHubとCloudflareのアカウントが無ければ、先に作ってください。初めての人向けに、画像付きの手順を[GitHubのアカウントを作る](./github)と[Cloudflareのアカウントを作る](./cloudflare)にまとめてあります。
 
-Cloudflareは、無料のプランのまま使えます。グループが増えて、知らせの見回りで送る数が多くなったら、有料のプラン（Workers Paid）にしてください。
+Cloudflareは、無料のプランのまま使えます。グループが増えて、Discordへ送る知らせの数が多くなったら、有料のプラン（Workers Paid）にしてください。
 
 ## 流れ
 
@@ -69,7 +69,7 @@ Cloudflareにログインすると、設置の画面（アプリケーション�
 
 | Cloudflareがすること | 中身 |
 |---|---|
-| リポジトリを作る | あなたのGitHubに、Yokiのコードを写したリポジトリを作る（フォークではない、あなたのリポジトリ） |
+| リポジトリを作る | あなたのGitHubに、Yokiのコードを写したリポジトリを作る（フォークではなく、独立したリポジトリ） |
 | データベースを作る | D1のデータベースを作り、そのIDをリポジトリの `wrangler.jsonc` に書き込む |
 | 公開する | 組み立て、データベースの表を作って、公開する |
 | 自動で公開し直す | これからは、リポジトリのmainが変わるたびに、Cloudflareが組み立てて公開し直す（Workers Builds） |
@@ -78,7 +78,7 @@ Cloudflareにログインすると、設置の画面（アプリケーション�
 
 ## 3. 公開のアドレスをDiscordアプリに入れる
 
-公開のアドレスは、`https://yoki.<サブドメイン>.workers.dev` の形です。Cloudflareの画面のWorkers（Workers & Pages）で `yoki` を開くと、出ています。
+公開のアドレスは、`https://yoki.<サブドメイン>.workers.dev` の形です。Cloudflareの画面のWorkers（Workers & Pages）で `yoki` を開くと確かめられます。
 
 Discord Developer Portalのアプリの「OAuth2」を開き、「リダイレクト」に `https://<公開のアドレス>/auth/callback` を足して保存してください（[画像付きの手順](./discord#_6-設置したあと-リダイレクトを入れる)）。
 
@@ -100,7 +100,7 @@ Discord Developer Portalのアプリの「OAuth2」を開き、「リダイレ�
 
 公開のアドレスの `/terms` に利用規約が、`/privacy` にプライバシーポリシーが出ます。運営の管理画面の「規約」で、運営者の名前と問い合わせ先を入れ、本文を確かめてください。
 
-既定の文は、このリポジトリのままのYokiに合わせてあります。前に別のサービスを置くなど、公開のしかたを変えたときは、本文も直してください。
+初めから入っている本文（既定の文）は、手を加えずに設置したYokiに合わせてあります。Yokiの前に別のサービス（CDNなど）を置くなど、公開のしかたを変えたときは、本文も直してください。
 
 Discord Developer Portalのアプリの「一般情報」の「利用規約URL」と「プライバシーポリシーURL」にも、この2つのアドレスを入れます（[画像付きの手順](./discord#_7-設置したあと-利用規約とプライバシーポリシーのアドレスを入れる)）。
 
@@ -108,7 +108,7 @@ Discord Developer Portalのアプリの「一般情報」の「利用規約URL�
 
 | したいこと | 読むページ |
 |---|---|
-| 新しいバージョンが出たら追いつく（初めに1回だけ準備がある） | [新しいバージョンに上げる](./update) |
+| 新しいバージョンに上げる（初めに1回だけ準備が要る） | [新しいバージョンに上げる](./update) |
 | Googleでのログインと、Googleカレンダーとの連携を使う | [Googleと連携する](./google) |
 | 卓の準備の窓から、ユドナリウムAxeの部屋を用意する | [ユドナリウムAxeと連携する](./axe) |
 | 自分のドメインで公開する | [独自のドメインで公開する](./domain) |
@@ -118,4 +118,4 @@ Discord Developer Portalのアプリの「一般情報」の「利用規約URL�
 
 ## GitHub Actionsで公開する
 
-ボタンを使わずに、Yokiのリポジトリをフォークし、GitHub Actionsで公開するやり方もあります。コードに手を入れながら使いたい人向けで、値をGitHubに入れるなど、手順が多いやり方です。手順は、リポジトリの [docs/deployment.md](https://github.com/Xelltis/yoki/blob/main/docs/deployment.md) の「GitHub Actionsで公開する」にあります。
+ボタンを使わずに、Yokiのリポジトリをフォークし、GitHub Actionsで公開するやり方もあります。Yokiのコードを自分で書き換えながら使いたい人向けで、ボタンで設置するより手順が多くなります。手順は、リポジトリの [docs/deployment.md](https://github.com/Xelltis/yoki/blob/main/docs/deployment.md) の「GitHub Actionsで公開する」にあります。
