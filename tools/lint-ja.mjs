@@ -3,12 +3,15 @@
 // 上げるときは、本家のscripts/の2つと、LICENSE・UNICODE-LICENSE.txtを写し、npm run noticesで断り書きを書き出し直す。
 //   node tools/lint-ja.mjs            … Gitに入っているMarkdownを全部（README・CLAUDE.md・docs・サイトの本文）
 //   node tools/lint-ja.mjs a.md b.md  … 渡したファイルだけ（lefthookがコミットするMarkdownを渡す）
+// 英数字の前後の半角空白も見る（ja-space.mjs。yomiyasuの規則には無い）。
 // 指摘（warn・error）が1件でもあれば止まる。info（読点・直訳語・「AではなくB」などの見直しの候補）は止めない。
 // 同じ文末の続き（sentence_end_repetition）も止めない。止めると、「〜する仕組みです」のように文末だけを変えた、意味の取りにくい文が増えたため
 // Python 3が要る（python3・python・py -3の順に探す）。無ければ、CIでは止まり、手元では断って飛ばす（CIが確かめる）
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { promisify } from 'node:util';
+import { spacedWords } from './ja-space.mjs';
 
 const LINT = 'tools/yomiyasu/yomiyasu_lint.py';
 const NOT_STOP = new Set(['sentence_end_repetition']);
@@ -40,8 +43,15 @@ if (!python) {
 
 /** 1つのファイルの、止める指摘。-B: 読み込んだスクリプトの控え（__pycache__）をリポジトリに書かない */
 async function lint(file) {
-  const { stdout } = await promisify(execFile)(python[0], [...python.slice(1), '-B', LINT, file, '--json', ...typeOf(file)], { maxBuffer: 64 * 1024 * 1024 });
-  return JSON.parse(stdout).findings.filter((f) => f.severity !== 'info' && !NOT_STOP.has(f.rule));
+  const text = readFileSync(file, 'utf8');
+  // 中身は標準入力で渡す（yomiyasuは、.github/ のように点で始まるフォルダのファイルを、名前で渡すと読まない）
+  const run = promisify(execFile)(python[0], [...python.slice(1), '-B', LINT, '-', '--json', ...typeOf(file)], { maxBuffer: 64 * 1024 * 1024 });
+  run.child.stdin.end(text);
+  const { stdout } = await run;
+  return [
+    ...JSON.parse(stdout).findings.filter((f) => f.severity !== 'info' && !NOT_STOP.has(f.rule)),
+    ...spacedWords(text).map((f) => ({ ...f, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' })),
+  ];
 }
 
 // 1つに0.2秒ほどかかるので、並べて動かす（出すのはファイルの順）
