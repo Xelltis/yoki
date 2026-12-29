@@ -34,15 +34,16 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
   const draftingNow = useRef(drafting);
   useEffect(() => { draftingNow.current = drafting; }, [drafting]);
   /** 渡す中身。画面のデータでなくサーバーから読み直す（窓を開いているあいだは自動で読み直さず、ほかのGMの変更が入らないため）。保存の返事待ちがあれば、済んでから読む */
-  const read = async (nonce: string) => {
+  const read = async (nonce: string, axeUrl: string) => {
     const now = await sync.latest();
     if (draftingNow.current) throw new Error(TEXT.drafting);
-    return axeSessionNow(now, s.id, nonce);
+    return axeSessionNow(now, s.id, nonce, axeUrl);
   };
   const open = () => {
     cancel.current();
     setFailed(''); setState('waiting');
-    cancel.current = handToAxe(window, d.axeUrl, read, {
+    const { axeUrl } = d;
+    cancel.current = handToAxe(window, axeUrl, (nonce) => read(nonce, axeUrl), {
       slow: () => { setState('slow'); setFailed(TEXT.slow); },
       heard: () => { setState('reading'); setFailed(''); },
       done: (result, reason) => {

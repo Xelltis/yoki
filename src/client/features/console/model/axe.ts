@@ -52,9 +52,11 @@ export function axeSession(d: ConsoleData, s: ConsoleSession, nonce: string): Ax
 
 /**
  * 渡す直前に読み直した画面データから、渡す卓を作る。渡せなければ、理由（画面に出す文）を投げる。
+ * axeUrlは、開いた窓のアドレス。運営者がAxeのアドレスを替えた・消したあとの古い画面から、前のAxeへ渡さない。
  * 名前がGMと同じでも秘匿HOを読めない人がいる（グループから外れ、同じ名前で入り直した人）。空の秘匿HOを渡して済んだことにしない
  */
-export function axeSessionNow(d: ConsoleData, id: string, nonce: string): AxeSession {
+export function axeSessionNow(d: ConsoleData, id: string, nonce: string, axeUrl: string): AxeSession {
+  if (d.axeUrl !== axeUrl) throw new Error('運営者がAxeのアドレスを変えました。画面を読み込み直してください。');
   const s = byId(d, id);
   if (!s || !isGm(s, me(d))) throw new Error('卓が消されたか、あなたがこの卓のGMではなくなりました。');
   if (s.prep.slots.some((x) => x.hasSecret && x.secret === null)) throw new Error('この卓に、あなたが読めない秘匿HOがあります。');

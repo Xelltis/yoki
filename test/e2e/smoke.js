@@ -282,6 +282,10 @@ await withDevServer(async (base) => {
       await page.evaluate((k) => window.yoki.selectDay(k), s.date);
       await page.click(`#dayBody button[data-prep="${s.id}"]`);
       await page.waitForSelector('#prepModal:not([hidden])');
+      // 締め切りだけを変えても押せる（Axeには渡さないため）
+      await page.fill('#prepDue', s.date);
+      assert.equal(await page.isDisabled('#prepAxe'), false);
+      await page.fill('#prepDue', '');
       // 書きかけがあるあいだは押せない（枠・割り当て・秘匿HO）
       await page.click('#prepAddSlot');
       assert.equal(await page.isDisabled('#prepAxe'), true, '枠の書きかけ');
@@ -295,6 +299,9 @@ await withDevServer(async (base) => {
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].assigned === 'ソラ', s.id);
       await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, 'e2eの秘匿の文');
       assert.equal(await page.isDisabled('#prepAxe'), true, '秘匿HOの書きかけ');
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '');
+      assert.equal(await page.isDisabled('#prepAxe'), false, '元に戻したら押せる');
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, 'e2eの秘匿の文');
       await page.click(`button[data-secret-save="${pos}"]`);
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].secret === 'e2eの秘匿の文', s.id);
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });

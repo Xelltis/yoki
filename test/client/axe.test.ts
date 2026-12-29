@@ -23,7 +23,7 @@ const session = {
 } as unknown as ConsoleSession;
 const data = {
   title: 'テストの卓', appUrl: YOKI + '/g/abc/', scenarios: [{ id: '1', system: 'ほか' }, { id: '2', system: 'クトゥルフ神話TRPG' }],
-  me: { name: 'レン' }, sessions: [session], members: [{ name: 'ソラ', discordId: '400000000000000011' }],
+  axeUrl: AXE, me: { name: 'レン' }, sessions: [session], members: [{ name: 'ソラ', discordId: '400000000000000011' }],
 } as unknown as ConsoleData;
 
 test('渡す中身。名前は画面のまま。決まっていない所は空。DiscordのID・希望・メモは入れない', () => {
@@ -47,13 +47,15 @@ test('渡す中身。名前は画面のまま。決まっていない所は空�
 });
 
 test('渡す直前に読み直した卓から作る。卓が無い・GMでない・読めない秘匿HOがあるときは、理由を投げる', () => {
-  expect(axeSessionNow(data, 'S012', 'n1')).toEqual(axeSession(data, session, 'n1'));
+  expect(axeSessionNow(data, 'S012', 'n1', AXE)).toEqual(axeSession(data, session, 'n1'));
+  // 運営者がアドレスを替えた・消した
+  for (const axeUrl of ['', 'https://other.example/']) expect(() => axeSessionNow({ ...data, axeUrl }, 'S012', 'n1', AXE)).toThrow('Axeのアドレスを変えました');
   const as = (name: string) => ({ ...data, me: { ...data.me, name } });
-  expect(axeSessionNow(as('ミナト'), 'S012', 'n1').session.id).toBe('S012');   // 共同GM
-  expect(() => axeSessionNow(as('ソラ'), 'S012', 'n1')).toThrow('GMではなくなりました');
-  expect(() => axeSessionNow(data, 'S099', 'n1')).toThrow('卓が消されたか');
+  expect(axeSessionNow(as('ミナト'), 'S012', 'n1', AXE).session.id).toBe('S012');   // 共同GM
+  expect(() => axeSessionNow(as('ソラ'), 'S012', 'n1', AXE)).toThrow('GMではなくなりました');
+  expect(() => axeSessionNow(data, 'S099', 'n1', AXE)).toThrow('卓が消されたか');
   const hidden = { ...session, prep: { ...session.prep, slots: [slot(1, { secret: null, hasSecret: true })] } } as ConsoleSession;
-  expect(() => axeSessionNow({ ...data, sessions: [hidden] }, 'S012', 'n1')).toThrow('読めない秘匿HO');
+  expect(() => axeSessionNow({ ...data, sessions: [hidden] }, 'S012', 'n1', AXE)).toThrow('読めない秘匿HO');
 });
 
 test('HOは12個まで', () => {

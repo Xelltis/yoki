@@ -72,6 +72,11 @@ export function PrepModal() {
   const mySheet = p.sheets[mine];
   const sheetNow = sheet ?? { url: mySheet?.url ?? '', pc: mySheet?.pc ?? '' };
 
+  // HOの枠・割り当て・秘匿HOに、保存した中身と違う書きかけがあるか（元に戻したものと、キャラシの締め切りは数えない）
+  const drafting = slots.length !== p.slots.length
+    || slots.some((x, i) => { const now = p.slots[i]!; return x.pos !== now.pos || x.label !== now.label || x.summary !== now.summary; })
+    || p.slots.some((x) => assigned(x.pos) !== x.assigned || (x.pos in secrets && secrets[x.pos] !== (x.secret ?? '')));
+
   const run = (key: string, fn: RpcName, form: Record<string, unknown>, done?: () => void) => {
     setBusy(key); setMsg('');
     // 返事を待つあいだに、窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけには触らない（開き直すと、書きかけは空から始まる）
@@ -234,7 +239,7 @@ export function PrepModal() {
         </div>
 
         {/* ユドナリウムAxeに卓を渡す（運営者がAxeのアドレスを置いたYokiだけ。秘匿HOも渡すので、管理者というだけの人には出さない） */}
-        {req && isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={!!draft || p.slots.some((x) => x.pos in (assign ?? {}) || x.pos in secrets)} />}
+        {req && isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={drafting} />}
 
         <div className={formActions}>
           <div className="btns mt-0">
