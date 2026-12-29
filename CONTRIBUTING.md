@@ -96,6 +96,8 @@ npm run e2e          ブラウザで通しで確かめる（開発サーバー�
 
 テストとe2eのD1は、Linuxではメモリ上の一時フォルダに置く（`tools/fast-tmp.ts`）。D1（SQLite）は書くたびにディスクを待つので、ディスクに置くと、ほかの処理と重なったときに何倍も遅くなり、時間切れで落ちることがある。e2eは、手元のD1（`.wrangler/state`）の写しで動かすので、手元の開発のデータは変わらない。
 
+開発サーバーは、要求ごとの動きの記録を取らない（`vite.config.ts`）。前のバージョンで動かしていたなら、溜まった記録が `.wrangler/state/v3/observability` に残っている（900MBを超えることもある）。開発のデータは入っていないので、開発サーバーを止めてから、このフォルダごと消してよい。
+
 サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100%を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
 
 lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-eslint）が、このリポジトリのTypeScript 7にまだ対応していないため。警告も止める（`--deny-warnings`）。
