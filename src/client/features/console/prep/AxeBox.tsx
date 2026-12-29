@@ -13,9 +13,9 @@ const TEXT = {
   waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
   reading: 'Axeから返事が来ました。渡す内容を読んでいます。この窓を閉じると、渡すのをやめます。',
   sent: 'Axeに卓を送りました。Axeの画面で確かめてください。もう一度押すと、新しい窓で開きます。',
-  slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、この窓を開いたまま待ってください。',
+  slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、この窓を開いたまま待ってください。押し直すと、卓は新しく開くAxeの窓にだけ渡ります。',
   blocked: 'Axeの窓を開けませんでした。ブラウザで、このページのポップアップを許可してから、もう一度押してください。',
-  timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。続くときは、Yokiの運営者に、Axeのアドレスの設定を確かめてもらってください。',
+  timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。続くときは、Yokiの運営者に、Axeのアドレスの設定を確かめてもらってください。押し直すと、卓は新しく開くAxeの窓にだけ渡ります。',
   unread: 'Axeには渡していません。開いたAxeの窓を閉じてください。',
   closed: 'Axeの窓が閉じられたか、Axeとのつながりが切れたので、渡していません。',
 };
@@ -31,7 +31,7 @@ export function AxeBox({ d, s, drafting, saving }: { d: ConsoleData; s: ConsoleS
   // 書きかけがあって渡さなかった文は、保存したら消す
   if (!drafting && failed.startsWith(TEXT.drafting)) setFailed('');
   /** 前に押した分を待つのをやめる（なかなか返事が来ず、押し直したとき） */
-  const cancel = useRef((_close?: boolean) => {});
+  const cancel = useRef(() => {});
   // 準備の窓を閉じた・別の卓に移った（この部品が外れる）ら、待つのをやめる。見ていないうちに秘匿HOを渡さないように
   useEffect(() => () => { cancel.current(); }, []);
   /** 今、書きかけがあるか（待っているあいだに書き始めることがあるので、渡す直前にも見る） */
@@ -44,8 +44,7 @@ export function AxeBox({ d, s, drafting, saving }: { d: ConsoleData; s: ConsoleS
     return axeSessionNow(now, s.id, nonce, axeUrl);
   };
   const open = () => {
-    // 前に開いたAxeの窓には、もう渡らない。取り違えないように閉じる
-    cancel.current(true);
+    cancel.current();
     setFailed(''); setState('waiting');
     const { axeUrl } = d;
     cancel.current = handToAxe(window, axeUrl, (nonce) => read(nonce, axeUrl), {

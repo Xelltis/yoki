@@ -5,7 +5,7 @@ import { app } from '../../src/worker/app';
 import { axeBase, DEV_AXE_URL } from '../../src/worker/lib/axe';
 import { ORIGIN, SID, setupGroup } from './helpers';
 
-test('置いたアドレスのパスまでを使い、? と # から後ろは捨てる。httpsだけ（手元のアドレスはhttpも）。読めなければ空', () => {
+test('置いたアドレスのパスまでを使い、? と # から後ろは捨てる。httpsだけ（開発サーバーでは、手元のアドレスはhttpも）。読めなければ空', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   expect(axeBase({ AXE_URL: 'https://example.com/axe/' })).toBe('https://example.com/axe/');
   expect(axeBase({ AXE_URL: 'https://example.com/axe/index.html?room=1#top' })).toBe('https://example.com/axe/index.html');
@@ -21,8 +21,16 @@ test('置いたアドレスのパスまでを使い、? と # から後ろは捨
   expect(warn.mock.calls).toEqual([['AXE_URLを使えません: https:// だけを使えます']]);
 });
 
-test('開発サーバーでは、置いていなければ手元のAxeを使う', () => {
+test('開発サーバーでは、置いていなければ手元のAxeを使う。本番では使わず、手元のhttpのアドレスも断る', () => {
   expect(axeBase({})).toBe(DEV_AXE_URL);
+  vi.stubEnv('DEV', false);
+  try {
+    expect(axeBase({})).toBe('');
+    expect(axeBase({ AXE_URL: 'http://localhost:4200/' })).toBe('');
+    expect(axeBase({ AXE_URL: 'https://localhost:4200/' })).toBe('https://localhost:4200/');
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 test('画面データに、Axeのアドレスを載せる（置いていなければ空）', async () => {

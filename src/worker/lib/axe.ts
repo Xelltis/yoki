@@ -16,7 +16,7 @@ function unusable(why: string): string {
 
 /**
  * Axeのアドレス。置いていない・読めないときは空。下の階層（https://example.com/axe/）に置かれることがあるので、パスは残し、? と # から後ろは捨てる。
- * httpsだけを受け付ける（開発で使う手元のアドレスだけはhttpも通す）
+ * httpsだけを受け付ける（開発サーバーでは、手元のアドレスだけhttpも通す）
  */
 export function axeBase(env: { AXE_URL?: string }): string {
   const raw = import.meta.env?.DEV && env.AXE_URL === undefined ? DEV_AXE_URL : env.AXE_URL;
@@ -28,6 +28,6 @@ export function axeBase(env: { AXE_URL?: string }): string {
     return unusable('https:// から始まるアドレスではありません');
   }
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return unusable('https:// だけを使えます');
+  if (url.protocol !== 'https:' && !(import.meta.env?.DEV && url.protocol === 'http:' && local)) return unusable('https:// だけを使えます');
   return url.origin + url.pathname;
 }
