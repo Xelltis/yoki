@@ -50,7 +50,7 @@ export function PrepModal() {
   const [msg, setMsg] = useState('');
   if (req && req.seq !== handled) {
     setHandled(req.seq);
-    setId(req.id); setDraft(null); setAssign(null); setSecrets({}); setSheet(null); setMsg('');
+    setId(req.id); setDraft(null); setAssign(null); setSecrets({}); setSheet(null); setBusy(''); setMsg('');
   }
   const s = byId(d, id);
   const close = () => { ui.set((x) => ({ ...x, prep: null })); };
@@ -79,9 +79,9 @@ export function PrepModal() {
 
   const run = (key: string, fn: RpcName, form: Record<string, unknown>, done?: () => void) => {
     setBusy(key); setMsg('');
-    // 返事を待つあいだに、窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけには触らない（開き直すと、書きかけは空から始まる）
+    // 返事を待つあいだに、窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけとボタンには触らない（開き直すと、どちらも初めから）
     const same = () => ui.get().prep?.seq === req?.seq;
-    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { setBusy(''); toast(res.message); if (same()) done?.(); }, (e: Error) => { setBusy(''); if (same()) setMsg(e.message); else toast(e.message); });
+    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { toast(res.message); if (same()) { setBusy(''); done?.(); } }, (e: Error) => { if (same()) { setBusy(''); setMsg(e.message); } else toast(e.message); });
   };
   const setSlots = (next: SlotDraft[]) => setDraft({ slots: next, due });
   const addSlot = () => {
@@ -181,7 +181,7 @@ export function PrepModal() {
               </div>
             ))}
             <div className="btns">
-              <button type="button" className="btn primary" id="prepAssignSave" disabled={!assign || busy === 'assign'} onClick={() => run('assign', 'assignSlots', { assign }, () => setAssign(null))}>割り当てを保存</button>
+              <button type="button" className="btn primary" id="prepAssignSave" disabled={!assign || busy === 'assign'} onClick={() => run('assign', 'assignSlots', { assign: Object.fromEntries(p.slots.filter((x) => assign && x.pos in assign).map((x) => [x.pos, assigned(x.pos)])) }, () => setAssign(null))}>割り当てを保存</button>
             </div>
           </div>
         )}
