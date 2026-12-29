@@ -249,7 +249,7 @@ describe('準備の知らせ', () => {
     await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [], sheetDue: T(3) });
     await send(G.komachi, { kind: 'prep', id: 'S001', attempt: 1 });
     expect(bot.posts().at(-1)!.content).toBe('🎭 「港」の準備（こまち）\n📝 キャラシの締め切り: ' + fmtDateJa(T(3)));
-    await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [{ pos: 1, label: 'HO1' }] });
+    await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [{ pos: 1, label: 'HO1' }], sheetDue: '' });
     await ok(G.komachi, G.id, 'assignSlots', { id: 'S001', assign: { 1: 'ゲスト' } });
     await send(G.komachi, { kind: 'prep', id: 'S001', attempt: 1 });
     expect(bot.posts().at(-1)!.content).toBe('🎭 「港」の準備（こまち）\n・HO1 → ゲスト');

@@ -43,12 +43,13 @@ function requireGmOrAdmin(ctx: Ctx, s: Session, what: string): void {
 
 /**
  * HOの枠（ラベルと公開HO）と、キャラシの締め切りを書く（GMか管理者）。form: { id, slots: [{ pos, label, summary }], sheetDue }
+ * slotsとsheetDueは、送られなかったほうを今のままにする（片方だけを変えた人の古い画面で、もう片方のほかの人の変更を消さないように）。
  * 枠は番号（pos）で書き換え、送られなかった番号の枠は消す（希望と秘匿HOは、残る枠ではそのまま）。秘匿HOのある枠を消せるのはGMだけ
  */
 export async function savePrep(ctx: Ctx, form: Form) {
   const s = findOpen(ctx, form.id);
   requireGmOrAdmin(ctx, s, 'HOと締め切りを変えること');
-  const raw = Array.isArray(form.slots) ? (form.slots as Record<string, unknown>[]) : [];
+  const raw = form.slots === undefined ? s.slots : Array.isArray(form.slots) ? (form.slots as Record<string, unknown>[]) : [];
   if (raw.length > PREP_MAX.slots) throw badRequest('HOは' + PREP_MAX.slots + '個までです。');
   const slots = raw.map((x) => {
     const pos = Number(x?.pos);
@@ -60,7 +61,7 @@ export async function savePrep(ctx: Ctx, form: Form) {
     return { pos, label, summary };
   });
   if (new Set(slots.map((x) => x.pos)).size !== slots.length) throw badRequest('HOの番号が重なっています。');
-  const due = str(form.sheetDue) ? parseYmd(form.sheetDue) : null;
+  const due = form.sheetDue === undefined ? s.sheetDue : str(form.sheetDue) ? parseYmd(form.sheetDue) : null;
   if (str(form.sheetDue) && !due) throw badRequest('キャラシの締め切りの日付が読めません: ' + str(form.sheetDue));
   const keep = new Set(slots.map((x) => x.pos));
   const removed = s.slots.filter((x) => !keep.has(x.pos));
@@ -70,7 +71,7 @@ export async function savePrep(ctx: Ctx, form: Form) {
   const json = JSON.stringify(slots);
   const stmts: D1PreparedStatement[] = [];
   if (removed.length) stmts.push(db.prepare('DELETE FROM session_slots WHERE session_id = ?1 AND pos IN (SELECT value FROM json_each(?2))').bind(s.rowId, JSON.stringify(removed.map((x) => x.pos))));
-  if (slots.length) {
+  if (form.slots !== undefined && slots.length) {
     stmts.push(
       db
         .prepare(

@@ -41,16 +41,19 @@ export function PrepModal() {
   const { prep: req } = useStore(ui);
   const [handled, setHandled] = useState(0);
   const [id, setId] = useState('');
-  /** 書きかけ（GMと管理者の枠と締め切り）。nullなら画面データのまま */
-  const [draft, setDraft] = useState<{ slots: SlotDraft[]; due: string } | null>(null);
+  /** 書きかけのHOの枠（GMと管理者）。nullなら画面データのまま。締め切りとは分けて持つ（締め切りだけを変えたときに、ほかのGMが足したHOを消さないように） */
+  const [draft, setDraft] = useState<SlotDraft[] | null>(null);
+  /** 書きかけのキャラシの締め切り。nullなら画面データのまま */
+  const [dueDraft, setDueDraft] = useState<string | null>(null);
   const [assign, setAssign] = useState<Record<number, string> | null>(null);
   const [secrets, setSecrets] = useState<Record<number, string>>({});
   const [sheet, setSheet] = useState<{ url: string; pc: string } | null>(null);
-  const [busy, setBusy] = useState('');
+  /** 返事を待っている操作（「卓のID 操作」）。窓を開き直しても残し、ほかの卓のボタンは止めない */
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState('');
   if (req && req.seq !== handled) {
     setHandled(req.seq);
-    setId(req.id); setDraft(null); setAssign(null); setSecrets({}); setSheet(null); setBusy(''); setMsg('');
+    setId(req.id); setDraft(null); setDueDraft(null); setAssign(null); setSecrets({}); setSheet(null); setMsg('');
   }
   const s = byId(d, id);
   const close = () => { ui.set((x) => ({ ...x, prep: null })); };
@@ -65,8 +68,13 @@ export function PrepModal() {
   const canAssign = isGm || (d.isAdmin && !memberGm);
   const players = playersOf(d, s);
   const isPlayer = players.indexOf(mine) >= 0;
-  const slots = draft ? draft.slots : p.slots.map((x) => ({ pos: x.pos, label: x.label, summary: x.summary }));
-  const due = draft ? draft.due : p.sheetDue;
+  // 無くなったHO（自分かほかのGMが消した）の書きかけは捨てる。残すと、保存が断られたり、同じ番号で足し直したHOに出たりする
+  const gone = (pos: string) => !p.slots.some((x) => x.pos === +pos);
+  const kept = <T,>(m: Record<number, T>) => Object.fromEntries(Object.entries(m).filter(([pos]) => !gone(pos))) as Record<number, T>;
+  if (assign && Object.keys(assign).some(gone)) { const n = kept(assign); setAssign(Object.keys(n).length ? n : null); }
+  if (Object.keys(secrets).some(gone)) setSecrets(kept(secrets));
+  const slots = draft ?? p.slots.map((x) => ({ pos: x.pos, label: x.label, summary: x.summary }));
+  const due = dueDraft ?? p.sheetDue;
   const assigned = (pos: number) => (assign && pos in assign ? assign[pos]! : p.slots.find((x) => x.pos === pos)?.assigned ?? '');
   const myHopes = [1, 2].map((rank) => p.slots.find((x) => x.hopes[mine] === rank)?.pos ?? 0);
   const mySheet = p.sheets[mine];
@@ -77,26 +85,21 @@ export function PrepModal() {
     || slots.some((x, i) => { const now = p.slots[i]!; return x.pos !== now.pos || x.label !== now.label || x.summary !== now.summary; })
     || p.slots.some((x) => assigned(x.pos) !== x.assigned || (x.pos in secrets && secrets[x.pos] !== (x.secret ?? '')));
 
+  const isBusy = (key: string) => !!busy[s.id + ' ' + key];
+  const mark = (key: string, on: boolean) => { setBusy((cur) => ({ ...cur, [s.id + ' ' + key]: on })); };
   const run = (key: string, fn: RpcName, form: Record<string, unknown>, done?: () => void) => {
-    setBusy(key); setMsg('');
-    // 返事を待つあいだに、窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけとボタンには触らない（開き直すと、どちらも初めから）
-    const same = () => ui.get().prep?.seq === req?.seq;
-    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { toast(res.message); if (same()) { setBusy(''); done?.(); } }, (e: Error) => { if (same()) { setBusy(''); setMsg(e.message); } else toast(e.message); });
+    mark(key, true); setMsg('');
+    // 返事を待つあいだに窓を閉じたり別の卓を開いたりしたら、今の窓の書きかけには触らない
+    const same = () => ui.get().prep?.id === s.id;
+    sync.write<RpcResult>(fn, { id: s.id, ...form }).then((res) => { mark(key, false); toast(res.message); if (same()) done?.(); }, (e: Error) => { mark(key, false); if (same()) setMsg(e.message); else toast(e.message); });
   };
-  const setSlots = (next: SlotDraft[]) => setDraft({ slots: next, due });
   const addSlot = () => {
     const pos = Math.max(0, ...slots.map((x) => x.pos)) + 1;
-    setSlots(slots.concat({ pos, label: 'HO' + pos, summary: '' }));
-  };
-  /** 消したHOの書きかけ（割り当て・秘匿HO）を捨てる。残すと、同じ番号で足し直したHOに出てしまう */
-  const forgetGone = (kept: SlotDraft[]) => {
-    const pick = <T,>(m: Record<number, T>) => Object.fromEntries(Object.entries(m).filter(([pos]) => kept.some((x) => x.pos === +pos))) as Record<number, T>;
-    setSecrets(pick);
-    setAssign((cur) => { const n = pick(cur ?? {}); return Object.keys(n).length ? n : null; });
+    setDraft(slots.concat({ pos, label: 'HO' + pos, summary: '' }));
   };
   const notify = () => {
-    setBusy('notify');
-    void discordSend(sync, { kind: 'prep', id: s.id, me: mine }, () => {}).then(({ ok, r }) => { setBusy(''); toast(ok ? 'Discordに準備を知らせました' : failToast(r)); });
+    mark('notify', true);
+    void discordSend(sync, { kind: 'prep', id: s.id, me: mine }, () => {}).then(({ ok, r }) => { mark('notify', false); toast(ok ? 'Discordに準備を知らせました' : failToast(r)); });
   };
 
   return (
@@ -119,29 +122,30 @@ export function PrepModal() {
 
         <h3 className="mt-16 mb-4 text-15">HO</h3>
         {canFrame ? (
-          <div id="prepSlots" className="grid gap-8">
+          // 保存中は触れない（返事が来ると書きかけを片付けるので、そのあいだに打った文が消えるため）
+          <fieldset id="prepSlots" className="m-0 grid min-w-0 gap-8 border-0 p-0" disabled={isBusy('save')}>
             {slots.map((x, i) => (
               <div className="grid gap-6 rounded-md border border-line p-10" key={x.pos} data-slot={x.pos}>
                 <div className="flex items-center gap-8">
                   <input type="text" className="w-[10em]" aria-label="HOの名前" maxLength={PREP_MAX.label} value={x.label}
-                    onChange={(ev) => setSlots(slots.map((y, j) => (j === i ? { ...y, label: ev.target.value } : y)))} />
+                    onChange={(ev) => setDraft(slots.map((y, j) => (j === i ? { ...y, label: ev.target.value } : y)))} />
                   <span className="hint">{p.slots.find((y) => y.pos === x.pos)?.hasSecret ? '🔒秘匿HOあり' : ''}</span>
-                  <button type="button" className="btn small ml-auto" title="このHOを消す" onClick={() => setSlots(slots.filter((_, j) => j !== i))}><Icon name="delete" size="sm" />消す</button>
+                  <button type="button" className="btn small ml-auto" title="このHOを消す" onClick={() => setDraft(slots.filter((_, j) => j !== i))}><Icon name="delete" size="sm" />消す</button>
                 </div>
                 <textarea aria-label={x.label + 'の公開HO'} placeholder="公開HO（全員に見せる紹介）" maxLength={PREP_MAX.summary} value={x.summary}
-                  onChange={(ev) => setSlots(slots.map((y, j) => (j === i ? { ...y, summary: ev.target.value } : y)))} />
+                  onChange={(ev) => setDraft(slots.map((y, j) => (j === i ? { ...y, summary: ev.target.value } : y)))} />
               </div>
             ))}
             <div className="flex flex-wrap items-end gap-8">
               <button type="button" className="btn small" id="prepAddSlot" disabled={slots.length >= PREP_MAX.slots} onClick={addSlot}><Icon name="add" size="sm" />HOを足す</button>
               <div>
                 <label className={fieldLabel + ' mt-0'} htmlFor="prepDue">キャラシの締め切り <small className={fieldNote}>前日に、まだの人へDiscordで催促</small></label>
-                <input type="date" id="prepDue" value={due} onChange={(ev) => setDraft({ slots, due: ev.target.value })} />
+                <input type="date" id="prepDue" value={due} onChange={(ev) => setDueDraft(ev.target.value)} />
               </div>
-              <button type="button" className="btn primary ml-auto" id="prepSave" disabled={!draft || busy === 'save'}
-                onClick={() => run('save', 'savePrep', { slots, sheetDue: due }, () => { setDraft(null); forgetGone(slots); })}>HOと締め切りを保存</button>
+              <button type="button" className="btn primary ml-auto" id="prepSave" disabled={!draft && dueDraft === null}
+                onClick={() => run('save', 'savePrep', { slots: draft ?? undefined, sheetDue: dueDraft ?? undefined }, () => { setDraft(null); setDueDraft(null); })}>HOと締め切りを保存</button>
             </div>
-          </div>
+          </fieldset>
         ) : (
           <ul className="m-0 grid list-none gap-6 p-0" id="prepSlots">
             {p.slots.map((x) => (
@@ -163,16 +167,16 @@ export function PrepModal() {
               <div className="mt-8 rounded-md border border-line p-10" key={x.pos} data-assign={x.pos}>
                 <div className="flex flex-wrap items-center gap-8">
                   <b className="min-w-[6em]">{x.label}</b>
-                  <select className="w-auto" aria-label={x.label + 'を割り当てる人'} value={assigned(x.pos)} onChange={(ev) => setAssign({ ...assign, [x.pos]: ev.target.value })}>
+                  <select className="w-auto" aria-label={x.label + 'を割り当てる人'} disabled={isBusy('assign')} value={assigned(x.pos)} onChange={(ev) => setAssign({ ...assign, [x.pos]: ev.target.value })}>
                     <option value="">（未定）</option>
                     {players.map((n) => <option value={n} key={n}>{n + (x.hopes[n] ? '（第' + x.hopes[n] + '希望）' : '')}</option>)}
                   </select>
                 </div>
                 {isGm && (
                   <div className="mt-8 flex flex-wrap items-start gap-8">
-                    <textarea className="min-w-0 flex-1" aria-label={x.label + 'の秘匿HO'} placeholder="秘匿HO（割り当てた人だけが読む）" maxLength={PREP_MAX.secret}
+                    <textarea className="min-w-0 flex-1" aria-label={x.label + 'の秘匿HO'} placeholder="秘匿HO（割り当てた人だけが読む）" maxLength={PREP_MAX.secret} disabled={isBusy('secret' + x.pos)}
                       value={x.pos in secrets ? secrets[x.pos] : x.secret ?? ''} onChange={(ev) => setSecrets({ ...secrets, [x.pos]: ev.target.value })} />
-                    <button type="button" className="btn small" data-secret-save={x.pos} disabled={!(x.pos in secrets) || busy === 'secret' + x.pos}
+                    <button type="button" className="btn small" data-secret-save={x.pos} disabled={!(x.pos in secrets) || isBusy('secret' + x.pos)}
                       onClick={() => run('secret' + x.pos, 'saveSlotSecret', { pos: x.pos, secret: secrets[x.pos] }, () => setSecrets((cur) => { const n = { ...cur }; delete n[x.pos]; return n; }))}>
                       <Icon name="lock" size="sm" />秘匿HOを保存
                     </button>
@@ -181,7 +185,7 @@ export function PrepModal() {
               </div>
             ))}
             <div className="btns">
-              <button type="button" className="btn primary" id="prepAssignSave" disabled={!assign || busy === 'assign'} onClick={() => run('assign', 'assignSlots', { assign: Object.fromEntries(p.slots.filter((x) => assign && x.pos in assign).map((x) => [x.pos, assigned(x.pos)])) }, () => setAssign(null))}>割り当てを保存</button>
+              <button type="button" className="btn primary" id="prepAssignSave" disabled={!assign || isBusy('assign')} onClick={() => run('assign', 'assignSlots', { assign }, () => setAssign(null))}>割り当てを保存</button>
             </div>
           </div>
         )}
@@ -228,11 +232,11 @@ export function PrepModal() {
           {(isPlayer || isGm) && (
             <div className="mt-10 grid gap-6" id="mySheet">
               <label className={fieldLabel + ' mb-0'} htmlFor="sheetUrl">あなたのキャラシ <small className={fieldNote}>キャラクター保管所などのURL</small></label>
-              <input type="url" className={field} id="sheetUrl" maxLength={PREP_MAX.url} placeholder="https://…" value={sheetNow.url} onChange={(ev) => setSheet({ ...sheetNow, url: ev.target.value })} />
-              <input type="text" className={field} id="sheetPc" maxLength={PREP_MAX.pc} placeholder="キャラクターの名前（なくてもよい）" aria-label="キャラクターの名前" value={sheetNow.pc} onChange={(ev) => setSheet({ ...sheetNow, pc: ev.target.value })} />
+              <input type="url" className={field} id="sheetUrl" maxLength={PREP_MAX.url} placeholder="https://…" disabled={isBusy('sheet')} value={sheetNow.url} onChange={(ev) => setSheet({ ...sheetNow, url: ev.target.value })} />
+              <input type="text" className={field} id="sheetPc" maxLength={PREP_MAX.pc} placeholder="キャラクターの名前（なくてもよい）" aria-label="キャラクターの名前" disabled={isBusy('sheet')} value={sheetNow.pc} onChange={(ev) => setSheet({ ...sheetNow, pc: ev.target.value })} />
               <div className="btns mt-0">
-                <button type="button" className="btn primary" id="sheetSave" disabled={!sheet || !sheetNow.url.trim() || busy === 'sheet'} onClick={() => run('sheet', 'submitSheet', { name: mine, ...sheetNow }, () => setSheet(null))}>キャラシを出す</button>
-                {mySheet && <button type="button" className="btn" id="sheetWithdraw" disabled={busy === 'sheet'} onClick={() => run('sheet', 'submitSheet', { name: mine, url: '' }, () => setSheet(null))}>取り下げる</button>}
+                <button type="button" className="btn primary" id="sheetSave" disabled={!sheet || !sheetNow.url.trim() || isBusy('sheet')} onClick={() => run('sheet', 'submitSheet', { name: mine, ...sheetNow }, () => setSheet(null))}>キャラシを出す</button>
+                {mySheet && <button type="button" className="btn" id="sheetWithdraw" disabled={isBusy('sheet')} onClick={() => run('sheet', 'submitSheet', { name: mine, url: '' }, () => setSheet(null))}>取り下げる</button>}
               </div>
             </div>
           )}
@@ -244,7 +248,7 @@ export function PrepModal() {
         <div className={formActions}>
           <div className="btns mt-0">
             {canFrame && (
-              <button type="button" className="btn" id="prepNotify" disabled={!hookFor(d, s.series) || (!p.slots.length && !p.sheetDue) || busy === 'notify'}
+              <button type="button" className="btn" id="prepNotify" disabled={!hookFor(d, s.series) || (!p.slots.length && !p.sheetDue) || isBusy('notify')}
                 title={hookFor(d, s.series) ? 'HOの割り当てと締め切りをDiscordに知らせる（秘匿HOは載せない）' : 'チャンネル未設定'} onClick={notify}>
                 <Icon name="notifications" size="sm" />Discordに知らせる
               </button>

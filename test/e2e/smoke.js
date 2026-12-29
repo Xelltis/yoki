@@ -282,10 +282,18 @@ await withDevServer(async (base) => {
       await page.evaluate((k) => window.yoki.selectDay(k), s.date);
       await page.click(`#dayBody button[data-prep="${s.id}"]`);
       await page.waitForSelector('#prepModal:not([hidden])');
-      // 締め切りだけを変えても押せる（Axeには渡さないため）
+      // 締め切りだけを変えても押せる（Axeには渡さないため）。保存しても、この画面がまだ知らない、ほかのGMが足したHOは消えない
+      await page.evaluate((id) => fetch('/api/g/sample/savePrep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, slots: [{ pos: 1, label: 'ほかのGMのHO', summary: '' }] }) }), s.id);
+      assert.equal((await now(s.id)).slots.length, 0);
       await page.fill('#prepDue', s.date);
       assert.equal(await page.isDisabled('#prepAxe'), false);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.sheetDue !== '', s.id);
+      assert.deepEqual((await now(s.id)).slots.map((x) => x.label), ['ほかのGMのHO']);
       await page.fill('#prepDue', '');
+      await page.click('#prepSlots [data-slot="1"] button[title="このHOを消す"]');
+      await page.click('#prepSave');
+      await until((d, id) => { const p = d.sessions.find((x) => x.id === id).prep; return !p.slots.length && !p.sheetDue; }, s.id);
       // 書きかけがあるあいだは押せない（枠・割り当て・秘匿HO）
       await page.click('#prepAddSlot');
       assert.equal(await page.isDisabled('#prepAxe'), true, '枠の書きかけ');
