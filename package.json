@@ -66,7 +66,7 @@
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "bcdice": "^4.10.0",
-    "hono": "^5.0.4",
+    "hono": "^5.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
