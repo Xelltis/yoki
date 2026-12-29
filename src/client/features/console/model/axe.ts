@@ -25,8 +25,8 @@ export type AxeSession = {
   sheets: { member: string; pc: string; url: string }[];
 };
 
-/** 渡した・窓を開けなかった（ポップアップの許可が無い）・返事が来なかった */
-export type AxeResult = 'sent' | 'blocked' | 'timeout';
+/** 渡した・窓を開けなかった（ポップアップの許可が無い）・返事が来なかった・渡す中身を読めなかった */
+export type AxeResult = 'sent' | 'blocked' | 'timeout' | 'unread';
 
 export function axeSession(d: ConsoleData, s: ConsoleSession, nonce: string): AxeSession {
   return {
@@ -60,22 +60,27 @@ type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | '
 
 /**
  * Axeを新しいタブで開き、返事が来たら卓を渡す。押した処理の中で、そのまま呼ぶ（待ってから呼ぶと、ブラウザが窓を止める）。
- * 渡す中身は、押したときのもの。返事は、Axeのorigin・開いた窓・合言葉の3つがそろったものだけを受け、ほかは黙って捨てる
+ * 渡す中身は、窓を開いてからreadで読む（画面のデータは、ほかのGMの変更などが入っていないことがあるため）。doneを呼ぶのは1回だけ。返事は、Axeのorigin・開いた窓・合言葉の3つがそろったものだけを受け、ほかは黙って捨てる
  */
-export function handToAxe(host: Host, axeUrl: string, build: (nonce: string) => AxeSession, done: (result: AxeResult) => void): void {
+export function handToAxe(host: Host, axeUrl: string, read: (nonce: string) => Promise<AxeSession>, done: (result: AxeResult) => void): void {
   const nonce = crypto.randomUUID();
-  const message = build(nonce);
   const axeOrigin = new URL(axeUrl).origin;
   // noopenerを付けると、窓をつかめず渡せない
   const win = host.open(axeOpenUrl(axeUrl, host.location.origin, nonce), '_blank');
   if (!win) { done('blocked'); return; }
+  let over = false;
   const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(timer); };
+  const end = (result: AxeResult) => { if (!over) { over = true; stop(); done(result); } };
   const hear = (ev: MessageEvent) => {
     if (ev.origin !== axeOrigin || ev.source !== win || !isReady(ev.data, nonce)) return;
     stop();
-    win.postMessage(message, axeOrigin);
-    done('sent');
+    void message.then((m) => {
+      if (!m || over) return;
+      win.postMessage(m, axeOrigin);
+      end('sent');
+    });
   };
-  const timer = host.setTimeout(() => { stop(); done('timeout'); }, AXE_WAIT_MS);
+  const timer = host.setTimeout(() => { end('timeout'); }, AXE_WAIT_MS);
   host.addEventListener('message', hear);
+  const message = read(nonce).catch(() => { end('unread'); return null; });
 }

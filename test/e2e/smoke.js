@@ -310,6 +310,12 @@ await withDevServer(async (base) => {
         ready('ちがう合言葉');
         setTimeout(() => { early = got.length; ready(q.get('n')); ready(q.get('n')); }, 300);
       </script>` }));
+      // 画面を開いたあとに、ほかのGMが秘匿HOを変えた（この画面のデータは古いまま）
+      await page.evaluate(async ({ id, pos }) => {
+        const r = await fetch('/api/g/sample/saveSlotSecret', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, pos, secret: 'あとから変えた秘匿の文' }) });
+        if (!r.ok) throw new Error('秘匿HOを変えられません: ' + r.status);
+      }, { id: s.id, pos });
+      assert.equal((await now(s.id)).slots[0].secret, 'e2eの秘匿の文');
       const before = page.url(), depth = await page.evaluate(() => history.length);
       const [win] = await Promise.all([context.waitForEvent('page'), page.click('#prepAxe')]);
       win.on('pageerror', (e) => errors.push(e.message));
@@ -324,7 +330,7 @@ await withDevServer(async (base) => {
       assert.deepEqual([m.type, m.v, m.nonce], ['yoki:session', 1, nonce]);
       assert.deepEqual(m.group, { name: (await D()).title, url: (await D()).appUrl });
       assert.deepEqual([m.session.id, m.session.name, m.session.date, m.session.start, m.session.gms, m.session.members], [s.id, s.name, s.date, s.start, ['ひより'], s.members]);
-      assert.deepEqual(m.slots, [{ pos, label: 'HO' + pos, summary: '', secret: 'e2eの秘匿の文', assigned: 'ソラ' }]);
+      assert.deepEqual(m.slots, [{ pos, label: 'HO' + pos, summary: '', secret: 'あとから変えた秘匿の文', assigned: 'ソラ' }], '画面のデータでなく、押したときに読み直した中身を渡す');
       assert.equal(page.url(), before);
       assert.equal(await page.evaluate(() => history.length), depth, 'Yokiの履歴も増えない');
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });

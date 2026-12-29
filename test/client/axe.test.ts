@@ -55,8 +55,8 @@ test('開くURL。下の階層のパスを残し、合言葉とYokiのoriginだ�
   expect(axeOpenUrl(AXE, YOKI, 'n1')).toBe('https://example.com/axe/#from-yoki?v=1&o=https%3A%2F%2Fyoki.example&n=n1');
 });
 
-/** 押してから返事を受けるまでの、windowの代わり */
-function press(opened = true) {
+/** 押してから返事を受けるまでの、windowの代わり。readは、渡す中身を読む処理（ふだんはすぐ読める） */
+function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof axeSession>> = (nonce) => Promise.resolve(axeSession(data, session, nonce))) {
   const sent: { message: unknown; to: string }[] = [];
   const results: AxeResult[] = [];
   const hears = new Set<(ev: unknown) => void>();
@@ -68,7 +68,7 @@ function press(opened = true) {
     removeEventListener: (_: string, f: (ev: unknown) => void) => { hears.delete(f); },
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => { clearTimeout(t); },
   };
-  handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, (nonce) => axeSession(data, session, nonce), (r) => { results.push(r); });
+  handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, (r) => { results.push(r); });
   const nonce = new URLSearchParams(open.mock.calls[0]![0].split('#from-yoki?')[1]).get('n')!;
   const ready = { type: 'axe:ready', v: 1, nonce };
   return {
@@ -77,15 +77,25 @@ function press(opened = true) {
   };
 }
 
+/** あとから読み終わる（失敗する）中身 */
+function deferred() {
+  let resolve!: (m: ReturnType<typeof axeSession>) => void, reject!: (e: Error) => void;
+  const promise = new Promise<ReturnType<typeof axeSession>>((ok, ng) => { resolve = ok; reject = ng; });
+  return { promise, resolve, reject };
+}
+/** 待っている処理を進める（時計は進めない） */
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-test('返事が来たら、Axeのoriginに限って1回だけ渡す。2回届いても、送るのは1回', () => {
+test('返事が来たら、Axeのoriginに限って1回だけ渡す。2回届いても、送るのは1回', async () => {
   const p = press();
   expect(p.open.mock.calls[0]![1]).toBe('_blank');
   expect(p.open.mock.calls[0]).toHaveLength(2);
   expect(p.sent).toEqual([]);
   p.hear({}); p.hear({});
+  await flush();
   expect(p.sent).toEqual([{ message: axeSession(data, session, p.nonce), to: AXE_ORIGIN }]);
   vi.advanceTimersByTime(AXE_WAIT_MS * 2);
   expect(p.results).toEqual(['sent']);
@@ -99,7 +109,7 @@ test('開くURLに、名前もHOも載せない。合言葉は押すたびに変
   expect(a.nonce).not.toBe(b.nonce);
 });
 
-test('origin・窓・合言葉・種類・バージョンのどれかが違えば、何も渡さずに待ち続ける', () => {
+test('origin・窓・合言葉・種類・バージョンのどれかが違えば、何も渡さずに待ち続ける', async () => {
   const p = press();
   p.hear({ origin: 'https://evil.example' });
   p.hear({ origin: 'http://example.com' });
@@ -107,15 +117,17 @@ test('origin・窓・合言葉・種類・バージョンのどれかが違え�
   p.hear({ source: null });
   for (const data of [{ ...p.ready, nonce: 'ちがう' }, { ...p.ready, nonce: undefined }, { ...p.ready, type: 'axe:hello' }, { ...p.ready, v: 2 }, null, undefined, 'axe:ready']) {
     p.hear({ data });
+    await flush();
     // 画面のほかの部品や拡張機能からの知らせでも、落ちない
     expect(p.sent).toEqual([]);
   }
   expect(p.results).toEqual([]);
   p.hear({});
+  await flush();
   expect(p.sent).toHaveLength(1);
 });
 
-test('15秒返事が無ければやめる。そのあとに届いても渡さない', () => {
+test('15秒返事が無ければやめる。そのあとに届いても渡さない', async () => {
   const p = press();
   vi.advanceTimersByTime(AXE_WAIT_MS - 1);
   expect(p.results).toEqual([]);
@@ -123,13 +135,44 @@ test('15秒返事が無ければやめる。そのあとに届いても渡さな
   expect(p.results).toEqual(['timeout']);
   expect(p.hears.size).toBe(0);
   p.hear({});
+  await flush();
   expect(p.sent).toEqual([]);
 });
 
-test('窓を開けなければ、待たずに知らせる', () => {
-  const p = press(false);
+test('窓を開けなければ、待たずに知らせる。渡す中身も読まない', () => {
+  const read = vi.fn(() => Promise.reject(new Error('読んだ')));
+  const p = press(false, read);
+  expect(read).not.toHaveBeenCalled();
   expect(p.results).toEqual(['blocked']);
   expect(p.hears.size).toBe(0);
   vi.advanceTimersByTime(AXE_WAIT_MS);
   expect(p.results).toEqual(['blocked']);
+});
+
+test('渡す中身は、窓を開いてから読む。返事が先に来ても、読み終わってから1回だけ渡す', async () => {
+  const wait = deferred();
+  const p = press(true, () => wait.promise);
+  p.hear({}); p.hear({});
+  await flush();
+  expect([p.sent, p.results]).toEqual([[], []]);
+  // 返事は来ているので、読むのが遅くても「返事がありません」にはしない
+  await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
+  expect(p.results).toEqual([]);
+  wait.resolve(axeSession(data, { ...session, name: '読み直した名前' }, p.nonce));
+  await flush();
+  expect(p.sent).toHaveLength(1);
+  expect(p.sent[0]!.message).toMatchObject({ nonce: p.nonce, session: { name: '読み直した名前' } });
+  expect(p.results).toEqual(['sent']);
+});
+
+test('渡す中身を読めなければ、何も渡さずに知らせる。返事の前でも後でも同じ', async () => {
+  for (const first of ['返事', '失敗']) {
+    const wait = deferred();
+    const p = press(true, () => wait.promise);
+    if (first === '返事') p.hear({}); else wait.reject(new Error('読めない'));
+    await flush();
+    if (first === '返事') wait.reject(new Error('読めない')); else p.hear({});
+    await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
+    expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread'], 0]);
+  }
 });
