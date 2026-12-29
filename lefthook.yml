@@ -29,7 +29,7 @@ pre-commit:
         - "**/*.md"
       run: node tools/lint-ja.mjs {staged_files}
 
-    # テストは、変えたものに関わるほうだけを回す。サーバー（Workersの実行環境を立てる。30秒ほど）と、画面・道具・サイト（Nodeで数秒）
+    # テストは、変えたものに関わるほうだけを回す。サーバー（Workersの実行環境を立てる。10秒ほど）と、画面・道具・サイト（Nodeで数秒）
     - name: テスト（サーバー）
       glob:
         - "src/worker/**"
