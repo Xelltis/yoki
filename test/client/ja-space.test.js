@@ -19,6 +19,8 @@ test('残してよい空白と、見ない所', () => {
   // 1行で閉じるコードは、囲みの始まりではない
   expect(at('```js foo``` の本文', 'Google でログイン')).toEqual([2]);
   expect(at('> ```', '> この Yoki のコード', '> ```', '> この Yoki の本文')).toEqual([4]);
+  expect(at('- ```js', '  この Yoki のコード', '  ```', 'この Yoki の本文')).toEqual([4]);
+  expect(at('> ```', '> この Yoki のコード', '', 'この Yoki の本文')).toEqual([4]);
   // 囲みの中の、別の囲みの印では閉じない
   expect(at('````', '```js', 'この Yoki のコード', '```', 'この Yoki のコード', '````', 'この Yoki の本文')).toEqual([7]);
   expect(at('~~~', '```', 'この Yoki のコード', '~~~', 'この Yoki の本文')).toEqual([5]);

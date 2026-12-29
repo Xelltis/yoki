@@ -8,13 +8,15 @@ const SKIP = /`[^`]+`|!?\[[^\]]*\]\([^)]*\)|「[^」]*」|<(\w+)[^>]*>.*?<\/\1>|
 /** @returns {{ line: number, snippet: string }[]} */
 export function spacedWords(text) {
   const lines = text.split('\n'), found = [];
-  /** 開いているコードの囲みの印（``` など）。閉じるのは、同じ字で、同じ長さ以上の印だけの行 */
-  let fence = '';
+  /** 開いているコードの囲み。markは印（``` など。同じ字で同じ長さ以上の印だけの行で閉じる）、quotedは引用の中か（引用が終われば、囲みも終わる） */
+  let fence = null;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line.replace(/^(?:>\s?)+/, ''));   // 引用の中の囲みも見分ける
-    if (fence) { if (mark && mark[1].startsWith(fence) && !mark[2]) fence = ''; continue; }
-    if (mark) { fence = mark[1]; continue; }
+    const line = lines[i].trim(), quoted = line.startsWith('>');
+    // 引用と箇条書きの印を外して見る
+    const mark = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(line.replace(/^(?:>\s?|[-*+]\s+|\d+[.)]\s+)+/, ''));
+    if (fence?.quoted && !quoted) fence = null;
+    if (fence) { if (mark && mark[1].startsWith(fence.mark) && !mark[2]) fence = null; continue; }
+    if (mark) { fence = { mark: mark[1], quoted }; continue; }
     // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）。太字の印は外して見る
     if (SPACED.test(line.replace(SKIP, '◇').replace(/\*+/g, ''))) found.push({ line: i + 1, snippet: line });
   }
