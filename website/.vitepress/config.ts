@@ -124,6 +124,7 @@ export default defineConfig({
           items: [
             { text: '新しいバージョンに上げる', link: '/setup/update' },
             { text: 'Googleと連携する', link: '/setup/google' },
+            { text: 'ユドナリウムAxeと連携する', link: '/setup/axe' },
             { text: '独自のドメインで公開する', link: '/setup/domain' },
             { text: '運営の管理画面', link: '/setup/admin' },
           ],

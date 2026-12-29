@@ -268,6 +268,79 @@ await withDevServer(async (base) => {
       await page.click('#prepAddSlot');
       await page.click('#prepSave');
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 4, s.id);
+      // ひよりはこの卓の参加者で、グループの管理者でもあるが、GMでないので、Axeに渡すボタンは出ない
+      assert.ok((await D()).axeUrl);
+      assert.equal(await page.locator('#prepAxeBox').count(), 0);
+      await page.click('#prepClose');
+      await page.waitForSelector('#prepModal', { state: 'hidden' });
+    });
+
+    await step('卓の準備: GMが「Axeで部屋を用意する」を押すと、開いた窓に、合言葉の合う返事のあとで1回だけ、秘匿HOも渡す。URLには載らない', async () => {
+      const s = (await D()).sessions.find((x) => x.name === '鉄鳴界の夜明け #2');
+      const now = (id) => D().then((d) => d.sessions.find((x) => x.id === id).prep);
+      await page.evaluate((k) => window.yoki.selectDay(k), s.date);
+      await page.click(`#dayBody button[data-prep="${s.id}"]`);
+      await page.waitForSelector('#prepModal:not([hidden])');
+      // 書きかけがあるあいだは押せない（枠・割り当て・秘匿HO）
+      await page.click('#prepAddSlot');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '枠の書きかけ');
+      assert.match(await page.textContent('#prepAxeHint'), /先に保存/);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 1, s.id);
+      const { pos } = (await now(s.id)).slots[0];
+      await page.selectOption(`#prepAssign [data-assign="${pos}"] select`, 'ソラ');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '割り当ての書きかけ');
+      await page.click('#prepAssignSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].assigned === 'ソラ', s.id);
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, 'e2eの秘匿の文');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '秘匿HOの書きかけ');
+      await page.click(`button[data-secret-save="${pos}"]`);
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].secret === 'e2eの秘匿の文', s.id);
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepAxeHint'), /秘匿HOも/);
+
+      // Axeの代わりの見本のページ。合言葉の違う返事を先に出し、何も来ないのを見てから、正しい返事を2回出す
+      const axe = (await D()).axeUrl;
+      const toAxe = (u) => u.href.startsWith(axe);
+      await context.route(toAxe, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><title>Axeの見本</title><script>
+        const q = new URLSearchParams(location.hash.slice('#from-yoki?'.length)), yoki = q.get('o');
+        window.got = []; window.early = -1;
+        addEventListener('message', (e) => { if (e.origin === yoki && e.source === opener) got.push(e.data); });
+        const ready = (nonce) => opener.postMessage({ type: 'axe:ready', v: 1, nonce }, yoki);
+        ready('ちがう合言葉');
+        setTimeout(() => { early = got.length; ready(q.get('n')); ready(q.get('n')); }, 300);
+      </script>` }));
+      const before = page.url(), depth = await page.evaluate(() => history.length);
+      const [win] = await Promise.all([context.waitForEvent('page'), page.click('#prepAxe')]);
+      win.on('pageerror', (e) => errors.push(e.message));
+      await win.waitForFunction(() => window.got.length > 0, null, { timeout: 15000 });
+      await win.waitForTimeout(300);   // 2回目の返事の分が来ないのを見る
+      const { got, early, href } = await win.evaluate(() => ({ got: window.got, early: window.early, href: location.href }));
+      assert.equal(early, 0, '合言葉が違う返事には、何も送らない');
+      assert.equal(got.length, 1, '2回届いても、送るのは1回だけ');
+      const nonce = new URLSearchParams(new URL(href).hash.slice('#from-yoki?'.length)).get('n');
+      assert.equal(href, `${axe}#from-yoki?v=1&o=${encodeURIComponent(new URL(base).origin)}&n=${nonce}`, 'URLに載るのは、合言葉とYokiのoriginだけ');
+      const [m] = got;
+      assert.deepEqual([m.type, m.v, m.nonce], ['yoki:session', 1, nonce]);
+      assert.deepEqual(m.group, { name: (await D()).title, url: (await D()).appUrl });
+      assert.deepEqual([m.session.id, m.session.name, m.session.date, m.session.start, m.session.gms, m.session.members], [s.id, s.name, s.date, s.start, ['ひより'], s.members]);
+      assert.deepEqual(m.slots, [{ pos, label: 'HO' + pos, summary: '', secret: 'e2eの秘匿の文', assigned: 'ソラ' }]);
+      assert.equal(page.url(), before);
+      assert.equal(await page.evaluate(() => history.length), depth, 'Yokiの履歴も増えない');
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      await win.close();
+      await context.unroute(toAxe);
+
+      // 窓を開けなければ、ポップアップの許可を頼む
+      await page.evaluate(() => { window.openBefore = window.open; window.open = () => null; });
+      await page.click('#prepAxe');
+      assert.match(await page.textContent('#prepAxeMsg'), /ポップアップを許可/);
+      await page.evaluate(() => { window.open = window.openBefore; });
+
+      // あとの手順のために、足したHOを消しておく
+      await page.click(`#prepSlots [data-slot="${pos}"] button[title="このHOを消す"]`);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 0, s.id);
       await page.click('#prepClose');
       await page.waitForSelector('#prepModal', { state: 'hidden' });
     });

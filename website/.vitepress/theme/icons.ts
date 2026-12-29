@@ -25,6 +25,7 @@ import ILink from '~icons/material-symbols/link-outline-rounded';
 import ILogin from '~icons/material-symbols/login-outline-rounded';
 import ILogout from '~icons/material-symbols/logout-outline-rounded';
 import INotifications from '~icons/material-symbols/notifications-outline-rounded';
+import IOpenInNew from '~icons/material-symbols/open-in-new-outline-rounded';
 import IPersonAdd from '~icons/material-symbols/person-add-outline-rounded';
 import IPlayCircle from '~icons/material-symbols/play-circle-outline-rounded';
 import IRefresh from '~icons/material-symbols/refresh-outline-rounded';
@@ -66,6 +67,7 @@ export const ICONS = {
   login: ILogin,
   logout: ILogout,
   notifications: INotifications,
+  open_in_new: IOpenInNew,
   person_add: IPersonAdd,
   play_circle: IPlayCircle,
   refresh: IRefresh,

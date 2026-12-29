@@ -235,9 +235,13 @@ usersの行は消さない（印がそこにあるため）。Discordのユー�
 | `setSlotHope`（希望） | その卓の参加者本人 |
 | `submitSheet`（キャラシ） | その卓のGMか参加者の本人。管理者は取り下げだけ |
 
-**秘匿HOが見える人**。ConsoleDataは本人ごとに作り、端末にも控えるので、秘匿HOは読み込みのSQLで絞る。卓を読む文の副問い合わせで、読み込む人（`actor.memberId`）がその卓のGM（`session_people` のGMの行）か、割り当てた本人の枠だけ `secret` を読み、ほかは `NULL` にする。見回り・購読URL（`SYSTEM_ACTOR`、`memberId` 0）は、だれの分も読まない。ほかの人には、あることだけ（`hasSecret`）を出す。秘匿HOは、送信の記録・Discordの文・購読URL・Googleの予定・運営者のAPI・グループの書き出しのどこにも出さない。
+**秘匿HOが見える人**。ConsoleDataは本人ごとに作り、端末にも控えるので、秘匿HOは読み込みのSQLで絞る。卓を読む文の副問い合わせで、読み込む人（`actor.memberId`）がその卓のGM（`session_people` のGMの行）か、割り当てた本人の枠だけ `secret` を読み、ほかは `NULL` にする。見回り・購読URL（`SYSTEM_ACTOR`、`memberId` 0）は、だれの分も読まない。ほかの人には、あることだけ（`hasSecret`）を出す。秘匿HOは、送信の記録・Discordの文・購読URL・Googleの予定・運営者のAPI・グループの書き出しのどこにも出さない。Yokiの外に出るのは、GMが自分でAxeに渡すときだけ（下の「ユドナリウムAxeとの連携」）。
 
 秘匿HOを読む道を、ほかに作らない。秘匿HOのある卓のGMと共同GMの顔ぶれを変えられる（足す・外す。並べ替えだけならだれでも）のは、今のGMか共同GM（メンバー）か、メンバーのGMがいない卓の管理者だけ（`checkGmChange`。卓の保存とまとめての変更）。共同GMを足すことは、秘匿HOを読める人を増やすことなので、管理者が自分を共同GMに入れて読む道も、これで塞ぐ。HOを割り当てた人が参加者でなくなったら、同じbatchで割り当てを外す（`unassignGoneStmt`）。HOの希望は、GM・管理者・本人の分だけを画面データに入れる。
+
+**ユドナリウムAxeとの連携**（`lib/axe.ts`・画面の `features/console/model/axe.ts`・`prep/AxeBox.tsx`）。運営者がWorkerのsecretの `AXE_URL` にAxeのアドレスを置くと、画面データの `axeUrl` に、パスまでのアドレスが入る（httpsだけ。開発サーバーでは、置かなければ手元の `http://localhost:4200/`）。卓の準備の窓では、秘匿HOを読める人（GMと共同GM）にだけ「Axeで部屋を用意する」を出す。
+
+渡すのは、GMのブラウザの中だけで、APIもログインの連携も作らない。秘匿HOも渡すので、中身はURLに載せない（アドレス欄や履歴に残るため）。URLの `#` の後ろには、バージョン・Yokiのorigin・1回だけの合言葉だけを載せる。Axeの窓から `axe:ready` が届き、origin・窓・合言葉の3つがそろったときに、宛先をAxeのoriginに限った `postMessage` で1回だけ送る。15秒待っても届かなければやめる。窓をつかめないと渡せないので、`noopener` を付けず、YokiのページにCross-Origin-Opener-Policyも付けない。形（`v: 1`）はAxeと約束している。
 
 ## 知らせの見回り（cron）
 

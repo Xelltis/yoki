@@ -19,6 +19,7 @@ import { bulkUpdateSessions, deleteSession, saveSession, setInterest } from '../
 import { getDiceSystems, getDiscordChannels, getDiscordRoles, renameGroup, saveConsoleSettings, saveSeriesNotify } from '../domain/settings';
 import type { Ctx } from '../domain/types';
 import { googleConfigured, googleDeps } from '../google/config';
+import { axeBase } from '../lib/axe';
 import { hasGoogleWriters, syncGroupWrites } from '../google/sync';
 import { saveGoogleSettings, syncGoogleNow, unlinkGoogle, unlinkGoogleLogin } from '../domain/google';
 import { deleteGroup } from '../domain/groups';
@@ -132,7 +133,10 @@ rpcRoutes.post('/api/g/:groupId/:fn', async (c) => {
   await touchGroup(c.env.DB, groupId);
   const appUrl = appOrigin(c.env, c.req.url) + '/g/' + groupId + '/';
   const load = () =>
-    loadGroup(c.env.DB, groupId, access.actor, appUrl, new Date(), { token: c.env.DISCORD_BOT_TOKEN ?? '', clientId: c.env.DISCORD_CLIENT_ID }, googleConfigured(c.env));
+    loadGroup(c.env.DB, groupId, access.actor, appUrl, new Date(), { token: c.env.DISCORD_BOT_TOKEN ?? '', clientId: c.env.DISCORD_CLIENT_ID }, {
+      googleReady: googleConfigured(c.env),
+      axeUrl: axeBase(c.env),
+    });
   const ctx = await load();
   if (!entry) return c.json(consoleData(ctx));
   if (entry.admin && !access.actor.isAdmin) throw adminError(entry.admin);

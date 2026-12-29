@@ -17,3 +17,6 @@ OPERATOR_IDS=
 # GOOGLE_CLIENT_SECRET=
 # refresh tokenを暗号にする鍵（32バイトをbase64にしたもの。openssl rand -base64 32 で作る）
 # GOOGLE_TOKEN_KEY=
+# ユドナリウムAxe（v1.98.0以降）のアドレス。置くと、卓の準備の窓のGMに「Axeで部屋を用意する」が出る。
+# 手元の開発サーバーでは、置かなければ手元のAxe（http://localhost:4200/）を使う。出したくなければ空にする（AXE_URL=）
+# AXE_URL=

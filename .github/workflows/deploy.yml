@@ -7,7 +7,7 @@
 # 版は、元のリポジトリでは semantic-release（設定は .releaserc.json）が main のコミットから決め、package.json の version を書き換えてコミットし、
 # タグ vX.Y.Z と GitHub の Release を作る。アプリに入れる版は package.json から読む（vite.config.ts）
 # 公開する Cloudflare ごとの値はリポジトリに置かず、GitHub の environment「production」に置く（書き方は docs/deployment.md の「GitHub Actions で公開する」）
-#   変数（vars）: CLOUDFLARE_ACCOUNT_ID・YOKI_D1_DATABASE_ID・YOKI_DISCORD_CLIENT_ID・YOKI_APP_URL（任意）・YOKI_GOOGLE_CLIENT_ID（任意）・YOKI_UPSTREAM（任意）
+#   変数（vars）: CLOUDFLARE_ACCOUNT_ID・YOKI_D1_DATABASE_ID・YOKI_DISCORD_CLIENT_ID・YOKI_APP_URL（任意）・YOKI_GOOGLE_CLIENT_ID（任意）・YOKI_UPSTREAM（任意）・YOKI_AXE_URL（任意）
 #   秘密（secrets）: CLOUDFLARE_API_TOKEN・DISCORD_CLIENT_SECRET・DISCORD_BOT_TOKEN・OPERATOR_IDS・GOOGLE_CLIENT_SECRET（任意）・GOOGLE_TOKEN_KEY（任意）・UPDATE_DISPATCH_TOKEN（任意）
 #   D1 の ID とリポジトリの名前は組み立てた設定に入れ、ほかは Worker の secret にする（var にしない。src/worker/env.ts）
 #   運営の管理画面の「更新」のボタンで更新するときだけ、UPDATE_DISPATCH_TOKEN を入れる。更新のワークフロー（update.yml）も、このワークフローを動かす
@@ -159,6 +159,7 @@ jobs:
           DISCORD_CLIENT_ID: ${{ vars.YOKI_DISCORD_CLIENT_ID }}
           APP_URL: ${{ vars.YOKI_APP_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.YOKI_GOOGLE_CLIENT_ID }}
+          AXE_URL: ${{ vars.YOKI_AXE_URL }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           OPERATOR_IDS: ${{ secrets.OPERATOR_IDS }}
@@ -176,6 +177,7 @@ jobs:
             const s = { DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN: process.env.DISCORD_BOT_TOKEN };
             if (process.env.APP_URL) s.APP_URL = process.env.APP_URL;
             if (process.env.GOOGLE_CLIENT_ID) s.GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+            if (process.env.AXE_URL) s.AXE_URL = process.env.AXE_URL;
             if (process.env.OPERATOR_IDS) s.OPERATOR_IDS = process.env.OPERATOR_IDS;
             if (process.env.GOOGLE_CLIENT_SECRET) s.GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
             if (process.env.GOOGLE_TOKEN_KEY) s.GOOGLE_TOKEN_KEY = process.env.GOOGLE_TOKEN_KEY;

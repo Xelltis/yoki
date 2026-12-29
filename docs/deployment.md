@@ -83,6 +83,7 @@ APIトークン: アカウントのAPIトークンを作る（Cloudflareの画�
 | 変数（任意） | `YOKI_GOOGLE_CLIENT_ID` | Googleカレンダーとの連携を使うときだけ。下の「Googleでのログインと、Googleカレンダーとの連携」 |
 | 秘密（任意） | `GOOGLE_CLIENT_SECRET` | 同じく。GoogleのOAuthクライアントのシークレット |
 | 秘密（任意） | `GOOGLE_TOKEN_KEY` | 同じく。Googleのrefresh tokenを暗号にする鍵 |
+| 変数（任意） | `YOKI_AXE_URL` | ユドナリウムAxe（v1.98.0以降）のアドレス。置くと、卓の準備の窓のGMに「Axeで部屋を用意する」が出る（Workerのsecretの `AXE_URL` に送る。手順書は `website/setup/axe.md`） |
 | 秘密（任意） | `UPDATE_DISPATCH_TOKEN` | 運営の管理画面のボタンで更新するときだけ。下の「新しいバージョンに上げる」 |
 
 DiscordのユーザーIDは、Discordのユーザー設定の「開発者」で開発者モードをONにし、左下の自分のアイコンを押して「ユーザーIDをコピー」で取れる。

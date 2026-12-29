@@ -16,6 +16,7 @@ import { byId, me } from '../model/model';
 import { hookFor } from '../model/notify';
 import { personChip } from '../styles';
 import { gmsOf, isGm as gmIncludes } from '../../../../shared/gm';
+import { AxeBox } from './AxeBox';
 
 /** 準備の様子（カードに出す短い文）。HOもキャラシの締め切りも無ければ空 */
 export function prepSummary(d: ConsoleData, s: ConsoleSession): string {
@@ -223,6 +224,9 @@ export function PrepModal() {
             </div>
           )}
         </div>
+
+        {/* ユドナリウムAxeに卓を渡す（運営者がAxeのアドレスを置いたYokiだけ。秘匿HOも渡すので、管理者というだけの人には出さない） */}
+        {isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={!!draft || !!assign || Object.keys(secrets).length > 0} />}
 
         <div className={formActions}>
           <div className="btns mt-0">

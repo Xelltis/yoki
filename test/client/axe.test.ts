@@ -1,0 +1,135 @@
+// ユドナリウムAxeに卓を渡す（src/client/features/console/model/axe.ts）。秘匿HOを渡すので、渡す相手の確かめを1つずつ見る。形（v1）はAxeと約束している
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { ConsoleData, ConsoleSession } from '../../src/shared/api';
+import { AXE_WAIT_MS, type AxeResult, axeOpenUrl, axeSession, handToAxe } from '../../src/client/features/console/model/axe';
+
+const AXE = 'https://example.com/axe/';
+const AXE_ORIGIN = 'https://example.com';
+const YOKI = 'https://yoki.example';
+
+const slot = (pos: number, o = {}) => ({ pos, label: 'HO' + pos, summary: '', assigned: '', secret: '', hasSecret: false, hopes: { ソラ: 1 }, ...o });
+const session = {
+  id: 'S012', name: '灰色の図書館', gm: 'レン', coGms: ['ミナト'], members: ['ソラ', 'こまち', 'ゲスト'], watch: ['ユズ'],
+  date: '2027-01-10', start: '21:00', end: '23:30', scenarioId: '2', memo: 'メモ', place: '',
+  prep: {
+    sheetDue: '',
+    slots: [slot(1, { summary: '司書', secret: '地下の鍵を持っている', hasSecret: true, assigned: 'こまち' }), slot(3, { secret: null })],
+    sheets: {
+      ソラ: { url: 'https://charasheet.example/1', pc: '早瀬', at: '2026/12/29', outcome: '' },
+      こまち: { url: '', pc: 'URLの無いPC', at: '', outcome: '生還' },
+      レン: { url: 'https://charasheet.example/gm', pc: 'GMの控え', at: '', outcome: '' },
+    },
+  },
+} as unknown as ConsoleSession;
+const data = {
+  title: 'テストの卓', appUrl: YOKI + '/g/abc/', scenarios: [{ id: '1', system: 'ほか' }, { id: '2', system: 'クトゥルフ神話TRPG' }],
+  members: [{ name: 'ソラ', discordId: '400000000000000011' }],
+} as unknown as ConsoleData;
+
+test('渡す中身。名前は画面のまま。決まっていない所は空。DiscordのID・希望・メモは入れない', () => {
+  const m = axeSession(data, session, 'n1');
+  expect(m).toEqual({
+    type: 'yoki:session', v: 1, nonce: 'n1',
+    group: { name: 'テストの卓', url: YOKI + '/g/abc/' },
+    session: {
+      id: 'S012', name: '灰色の図書館', system: 'クトゥルフ神話TRPG', date: '2027-01-10', start: '21:00', end: '23:30', zone: 'Asia/Tokyo',
+      gms: ['レン', 'ミナト'], members: ['ソラ', 'こまち', 'ゲスト'], watch: ['ユズ'],
+    },
+    slots: [
+      { pos: 1, label: 'HO1', summary: '司書', secret: '地下の鍵を持っている', assigned: 'こまち' },
+      { pos: 3, label: 'HO3', summary: '', secret: '', assigned: '' },
+    ],
+    // 参加者が出したものだけ。URLの無いもの（終わった卓のPCの名前だけ）と、GMのものは入れない
+    sheets: [{ member: 'ソラ', pc: '早瀬', url: 'https://charasheet.example/1' }],
+  });
+  expect(JSON.stringify(m)).not.toMatch(/400000000000000011|メモ/);
+  expect(axeSession(data, { ...session, scenarioId: '' }, 'n1').session.system).toBe('');
+});
+
+test('HOは12個まで', () => {
+  const many = { ...session, prep: { ...session.prep, slots: Array.from({ length: 14 }, (_, i) => slot(i + 1)) } } as ConsoleSession;
+  expect(axeSession(data, many, 'n').slots.map((x) => x.pos)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+});
+
+test('開くURL。下の階層のパスを残し、合言葉とYokiのoriginだけを # の後ろに載せる', () => {
+  expect(axeOpenUrl(AXE, YOKI, 'n1')).toBe('https://example.com/axe/#from-yoki?v=1&o=https%3A%2F%2Fyoki.example&n=n1');
+});
+
+/** 押してから返事を受けるまでの、windowの代わり */
+function press(opened = true) {
+  const sent: { message: unknown; to: string }[] = [];
+  const results: AxeResult[] = [];
+  const hears = new Set<(ev: unknown) => void>();
+  const win = { postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
+  const open = vi.fn((_url: string, _target: string) => (opened ? win : null));
+  const host = {
+    open, location: { origin: YOKI },
+    addEventListener: (_: string, f: (ev: unknown) => void) => { hears.add(f); },
+    removeEventListener: (_: string, f: (ev: unknown) => void) => { hears.delete(f); },
+    setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => { clearTimeout(t); },
+  };
+  handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, (nonce) => axeSession(data, session, nonce), (r) => { results.push(r); });
+  const nonce = new URLSearchParams(open.mock.calls[0]![0].split('#from-yoki?')[1]).get('n')!;
+  const ready = { type: 'axe:ready', v: 1, nonce };
+  return {
+    sent, results, hears, win, open, nonce, ready,
+    hear: (ev: { origin?: string; source?: unknown; data?: unknown }) => { for (const f of hears) f({ origin: AXE_ORIGIN, source: win, data: ready, ...ev }); },
+  };
+}
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+test('返事が来たら、Axeのoriginに限って1回だけ渡す。2回届いても、送るのは1回', () => {
+  const p = press();
+  expect(p.open.mock.calls[0]![1]).toBe('_blank');
+  expect(p.open.mock.calls[0]).toHaveLength(2);
+  expect(p.sent).toEqual([]);
+  p.hear({}); p.hear({});
+  expect(p.sent).toEqual([{ message: axeSession(data, session, p.nonce), to: AXE_ORIGIN }]);
+  vi.advanceTimersByTime(AXE_WAIT_MS * 2);
+  expect(p.results).toEqual(['sent']);
+  expect(p.hears.size).toBe(0);
+});
+
+test('開くURLに、名前もHOも載せない。合言葉は押すたびに変わる', () => {
+  const a = press(), b = press();
+  const url = decodeURIComponent(a.open.mock.calls[0]![0]);
+  expect(url).toBe(AXE + '#from-yoki?v=1&o=' + YOKI + '&n=' + a.nonce);
+  expect(a.nonce).not.toBe(b.nonce);
+});
+
+test('origin・窓・合言葉・種類・バージョンのどれかが違えば、何も渡さずに待ち続ける', () => {
+  const p = press();
+  p.hear({ origin: 'https://evil.example' });
+  p.hear({ origin: 'http://example.com' });
+  p.hear({ source: { postMessage: () => { throw new Error('ほかの窓に送った'); } } });
+  p.hear({ source: null });
+  for (const data of [{ ...p.ready, nonce: 'ちがう' }, { ...p.ready, nonce: undefined }, { ...p.ready, type: 'axe:hello' }, { ...p.ready, v: 2 }, null, undefined, 'axe:ready']) {
+    p.hear({ data });
+    // 画面のほかの部品や拡張機能からの知らせでも、落ちない
+    expect(p.sent).toEqual([]);
+  }
+  expect(p.results).toEqual([]);
+  p.hear({});
+  expect(p.sent).toHaveLength(1);
+});
+
+test('15秒返事が無ければやめる。そのあとに届いても渡さない', () => {
+  const p = press();
+  vi.advanceTimersByTime(AXE_WAIT_MS - 1);
+  expect(p.results).toEqual([]);
+  vi.advanceTimersByTime(1);
+  expect(p.results).toEqual(['timeout']);
+  expect(p.hears.size).toBe(0);
+  p.hear({});
+  expect(p.sent).toEqual([]);
+});
+
+test('窓を開けなければ、待たずに知らせる', () => {
+  const p = press(false);
+  expect(p.results).toEqual(['blocked']);
+  expect(p.hears.size).toBe(0);
+  vi.advanceTimersByTime(AXE_WAIT_MS);
+  expect(p.results).toEqual(['blocked']);
+});

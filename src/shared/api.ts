@@ -196,6 +196,8 @@ export type ConsoleData = {
   isAdmin: boolean;
   admins: string[];
   appUrl: string;
+  /** ユドナリウムAxeのアドレス（パスまで）。運営者がAXE_URLを置いていなければ空（卓の準備の窓のGMのボタンに使う） */
+  axeUrl: string;
   /** 今日（日本時間、YYYY-MM-DD） */
   today: string;
   loadedAt: string;

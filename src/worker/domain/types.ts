@@ -187,6 +187,8 @@ export type Ctx = {
   google: GoogleLinkRow | null;
   /** Google連携を使えるか（運営者がGoogleの値を設定している） */
   googleReady: boolean;
+  /** ユドナリウムAxeのアドレス（運営者がAXE_URLを置いていなければ空。lib/axe.ts） */
+  axeUrl: string;
   /** 本人に結びつけた、ログインに使うGoogleアカウントのメール（無ければ空） */
   googleLoginEmail: string;
   /** Googleカレンダーの予定から入れた印{ 'YYYY-MM-DD': [名前] }（今日からavail_days日分） */
