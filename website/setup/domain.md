@@ -11,9 +11,9 @@ description: 設置したYokiを、自分のドメインで公開する手順（
 | DNSの置き場所 | やり方 |
 |---|---|
 | Cloudflare（移せる） | CloudflareでWorkerにドメインを付ける（下の「Cloudflareで付ける」） |
-| Route 53などに残す | 前にAWS CloudFrontを置き、workers.devへ渡す（下の「CloudFrontを置く」） |
+| Route 53などに残す | Yokiの前にAWS CloudFrontを置き、workers.devのアドレスへ転送する（下の「CloudFrontを置く」） |
 
-Workersに独自のドメインを直接付けるには、ドメインのDNSがCloudflareにあることが要ります（DNSを別のところに残す形は、Cloudflareの有料のプランが要ります）。
+Workersに独自のドメインを直接付けるには、そのドメインのDNSをCloudflareに置く必要があります（DNSをほかの所に残したまま直接付けるには、Cloudflareの有料のプランが要ります）。
 
 ## Cloudflareで付ける
 
@@ -21,9 +21,9 @@ Workersに独自のドメインを直接付けるには、ドメインのDNSがC
 
 ## CloudFrontを置く
 
-ドメインのDNSをRoute 53に残したまま公開するときは、前にAWS CloudFrontを置き、CloudFrontからworkers.devのアドレスへ渡します。
+ドメインのDNSをRoute 53に残したまま公開するときは、Yokiの前にAWS CloudFrontを置き、CloudFrontからworkers.devのアドレスへ転送します。転送先になるので、workers.devのアドレスは有効のままにしてください。
 
-Workerに届く要求のアドレスは、workers.devのままです。Yokiは、自分のアドレス（Discordログインの戻り先・知らせのリンク・不正な送信の確かめ）を、Workerのsecretの `APP_URL` で決めるので、そのまま動きます。workers.devは有効のままにしてください（CloudFrontの行き先になります）。
+このやり方では、Yokiに届くアクセスは、workers.devのアドレスあてになります。そこで、公開のアドレスを、Workerのsecretの `APP_URL` でYokiに教えます。Yokiは、Discordでログインしたあとの戻り先・知らせに載せるリンク・不正な送信を見分ける確認に、このアドレスを使います。
 
 ### 1. 証明書を作る
 
@@ -43,7 +43,7 @@ AWS Certificate Managerで、**us-east-1（バージニア北部）** に、使�
 
 オリジンリクエストポリシーは、Host以外のヘッダー・cookie・クエリをすべてWorkerに渡すものを選びます。Hostまで渡すと、Cloudflareが受け取りません。
 
-速くしたいときは、`/assets/*` のビヘイビアを足し、キャッシュポリシーを「CachingOptimized」にします。組み立てた画面のファイルは、名前に中身の印が付くので、長く控えてかまいません。
+表示を速くしたいときは、`/assets/*` のビヘイビアを足し、キャッシュポリシーを「CachingOptimized」にします。`/assets/` のファイルは、中身が変わると名前も変わるので、長くキャッシュしてかまいません。
 
 ### 3. Route 53のレコードを向ける
 
@@ -69,4 +69,4 @@ workers.devのアドレスも開けますが、ログインの戻り先とcookie
 | ボタンで設置した | Cloudflareの画面で `yoki` を開き、「Settings」→「Variables and Secrets」に、種類を「Secret」にして足す |
 | GitHub Actionsで公開している | environment「production」の変数 `YOKI_APP_URL` にし、Actionsの「アプリを公開する」で公開し直す |
 
-`https://yoki.example.com/` を開いてログインでき、グループを開ければ、できあがりです。
+`https://yoki.example.com/` を開いてログインし、グループを開ければ完了です。

@@ -9,16 +9,34 @@ import { devLogin, withDevServer } from './dev-server.js';
 await withDevServer(async (base) => {
   await fetch(base + 'dev/reset', { method: 'POST', headers: { Origin: new URL(base).origin } });
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 860 } });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   // 断られた呼び出しは、ブラウザのエラーにURLが出ないので、どの道かも控える
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname); });
+  // 返事を待っている書き込み（APIへのPOST）の数
+  let writing = 0;
+  const isWrite = (r) => r.method() === 'POST' && new URL(r.url()).pathname.startsWith('/api/');
+  page.on('request', (r) => { if (isWrite(r)) writing++; });
+  for (const ev of ['requestfinished', 'requestfailed']) page.on(ev, (r) => { if (isWrite(r)) writing--; });
+  /** 書き込みの返事が全部来るまで待つ */
+  const settled = async () => {
+    for (const end = Date.now() + 15000; writing > 0;) {
+      if (Date.now() > end) throw new Error('書き込みの返事が15秒来ません');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
   const D = () => page.evaluate(() => window.yoki.D);
-  /** 画面のデータが条件を満たすまで待つ（fnはブラウザの中でDとargを受け取る） */
-  const until = (fn, arg) => page.waitForFunction(`(${fn})(window.yoki.D, ${JSON.stringify(arg ?? null)})`, null, { timeout: 15000 });
+  /**
+   * 画面のデータが条件を満たすまで待つ（fnはブラウザの中でDとargを受け取る）。そのあと、書き込みの返事も待つ。
+   * 画面は返事の前に変わる（楽観的な書き換え）ので、データだけ見て次を押すと、あとの書き込みが前の書き込みより先にサーバーに着き、断られることがある
+   */
+  const until = async (fn, arg) => {
+    await page.waitForFunction(`(${fn})(window.yoki.D, ${JSON.stringify(arg ?? null)})`, null, { timeout: 15000 });
+    await settled();
+  };
   /** タブを押して、タブの中身が出るのを待つ（中身はあとから読み込んで描くことがある）。設定はタブでなく、あなたのメニューから開く */
   const tab = async (name) => {
     if (name === 'settings') { await page.click('#meBtn'); await page.click('#toSettings'); }
@@ -103,6 +121,8 @@ await withDevServer(async (base) => {
       assert.match(await page.textContent('#dayTitle'), /日を選んでください/);
       await page.click(`.cal .day[data-day="${s.date}"]`);
       assert.match(await page.textContent('#dayBody'), /連れて帰る/);
+      // 卓は5日後なので、月末には来月が開いている。今月に戻してから確かめる
+      await page.click('#todayBtn');
       const month = await page.textContent('#monthLabel');
       await page.click('#next');
       assert.notEqual(await page.textContent('#monthLabel'), month);
@@ -248,6 +268,142 @@ await withDevServer(async (base) => {
       await page.click('#prepAddSlot');
       await page.click('#prepSave');
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 4, s.id);
+      // ひよりはこの卓の参加者で、グループの管理者でもあるが、GMでないので、Axeに渡すボタンは出ない
+      assert.equal(await page.locator('#prepAxeBox').count(), 0);
+      await page.click('#prepClose');
+      await page.waitForSelector('#prepModal', { state: 'hidden' });
+    });
+
+    await step('卓の準備: GMが「Axeで部屋を用意する」を押すと、開いた窓に、合言葉の合う返事のあとで1回だけ、秘匿HOも渡す。URLには載らない', async () => {
+      // 手元の .dev.vars で AXE_URL を空にしていると、ボタンが出ない（CIでは、手元のAxeのアドレスになる）
+      if (!(await D()).axeUrl) { console.log('   AXE_URLが空なので飛ばします'); return; }
+      const s = (await D()).sessions.find((x) => x.name === '鉄鳴界の夜明け #2');
+      const now = (id) => D().then((d) => d.sessions.find((x) => x.id === id).prep);
+      await page.evaluate((k) => window.yoki.selectDay(k), s.date);
+      await page.click(`#dayBody button[data-prep="${s.id}"]`);
+      await page.waitForSelector('#prepModal:not([hidden])');
+      // 締め切りだけを変えても押せる（Axeには渡さないため）。保存しても、この画面がまだ知らない、ほかのGMが足したHOは消えない
+      await page.evaluate((id) => fetch('/api/g/sample/savePrep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, slots: [{ pos: 1, label: 'ほかのGMのHO', summary: '' }] }) }), s.id);
+      assert.equal((await now(s.id)).slots.length, 0);
+      await page.fill('#prepDue', s.date);
+      assert.equal(await page.isDisabled('#prepAxe'), false);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.sheetDue !== '', s.id);
+      assert.deepEqual((await now(s.id)).slots.map((x) => x.label), ['ほかのGMのHO']);
+      await page.fill('#prepDue', '');
+      await page.click('#prepSlots [data-slot="1"] button[title="このHOを消す"]');
+      await page.click('#prepSave');
+      await until((d, id) => { const p = d.sessions.find((x) => x.id === id).prep; return !p.slots.length && !p.sheetDue; }, s.id);
+      // 書きかけがあるあいだは押せない（枠・割り当て・秘匿HO）
+      await page.click('#prepAddSlot');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '枠の書きかけ');
+      assert.match(await page.textContent('#prepAxeHint'), /先に保存/);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 1, s.id);
+      let { pos } = (await now(s.id)).slots[0];
+      await page.selectOption(`#prepAssign [data-assign="${pos}"] select`, 'ソラ');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '割り当ての書きかけ');
+      await page.click('#prepAssignSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].assigned === 'ソラ', s.id);
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, 'e2eの秘匿の文');
+      assert.equal(await page.isDisabled('#prepAxe'), true, '秘匿HOの書きかけ');
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '');
+      assert.equal(await page.isDisabled('#prepAxe'), false, '元に戻したら押せる');
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, 'e2eの秘匿の文');
+      await page.click(`button[data-secret-save="${pos}"]`);
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots[0].secret === 'e2eの秘匿の文', s.id);
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepAxeHint'), /秘匿HOも/);
+
+      // Axeの代わりの見本のページ。返事（axe:ready）は、下の手順から決めたときに出す
+      const axe = (await D()).axeUrl;
+      const toAxe = (u) => u.href.startsWith(axe);
+      await context.route(toAxe, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><title>Axeの見本</title><script>
+        const q = new URLSearchParams(location.hash.slice('#from-yoki?'.length)), yoki = q.get('o');
+        window.nonce = q.get('n');
+        window.got = [];
+        addEventListener('message', (e) => { if (e.origin === yoki && e.source === opener) got.push(e.data); });
+        window.ready = (nonce) => opener.postMessage({ type: 'axe:ready', v: 1, nonce }, yoki);
+      </script>` }));
+      // 画面を開いたあとに、ほかのGMが秘匿HOを変えた（この画面のデータは古いまま）
+      await page.evaluate(async ({ id, pos }) => {
+        const r = await fetch('/api/g/sample/saveSlotSecret', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, pos, secret: 'あとから変えた秘匿の文' }) });
+        if (!r.ok) throw new Error('秘匿HOを変えられません: ' + r.status);
+      }, { id: s.id, pos });
+      assert.equal((await now(s.id)).slots[0].secret, 'e2eの秘匿の文');
+      const before = page.url(), depth = await page.evaluate(() => history.length);
+      /** ボタンを押して、開いた見本のページを返す */
+      const press = async () => {
+        const [w] = await Promise.all([context.waitForEvent('page'), page.click('#prepAxe')]);
+        w.on('pageerror', (e) => errors.push(e.message));
+        await w.waitForFunction(() => window.ready, null, { timeout: 15000 });
+        return w;
+      };
+      /** 来ないことを見る時間を置いて、見本のページに届いたものを返す */
+      const gotOf = async (w) => { await w.waitForTimeout(400); return w.evaluate(() => window.got); };
+      const win = await press();
+      assert.match(await page.textContent('#prepAxeHint'), /返事を待っています/);
+      await win.evaluate(() => window.ready('ちがう合言葉'));
+      assert.deepEqual(await gotOf(win), [], '合言葉が違う返事には、何も送らない');
+      await win.evaluate(() => { window.ready(window.nonce); window.ready(window.nonce); });
+      await win.waitForFunction(() => window.got.length > 0, null, { timeout: 15000 });
+      const got = await gotOf(win), href = win.url();
+      assert.equal(got.length, 1, '2回届いても、送るのは1回だけ');
+      const nonce = new URLSearchParams(new URL(href).hash.slice('#from-yoki?'.length)).get('n');
+      assert.equal(href, `${axe}#from-yoki?v=1&o=${encodeURIComponent(new URL(base).origin)}&n=${nonce}`, 'URLに載るのは、合言葉とYokiのoriginだけ');
+      const [m] = got;
+      assert.deepEqual([m.type, m.v, m.nonce], ['yoki:session', 1, nonce]);
+      assert.deepEqual(m.group, { name: (await D()).title, url: (await D()).appUrl });
+      assert.deepEqual([m.session.id, m.session.name, m.session.date, m.session.start, m.session.gms, m.session.members], [s.id, s.name, s.date, s.start, ['ひより'], s.members]);
+      assert.deepEqual(m.slots, [{ pos, label: 'HO' + pos, summary: '', secret: 'あとから変えた秘匿の文', assigned: 'ソラ' }], '画面のデータでなく、読み直した中身を渡す');
+      assert.equal(page.url(), before);
+      assert.equal(await page.evaluate(() => history.length), depth, 'Yokiの履歴も増えない');
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepAxeHint'), /送りました/, '送ったことが、吹き出しが消えたあとも分かる');
+      await win.close();
+
+      // 待っているあいだに書き始めたら、保存するまで渡さない
+      const late = await press();
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '待っているあいだの書きかけ');
+      await late.evaluate(() => window.ready(window.nonce));
+      await page.waitForFunction(() => /先に保存/.test(document.querySelector('#prepAxeMsg').textContent), null, { timeout: 15000 });
+      assert.deepEqual(await gotOf(late), []);
+      await late.close();
+      // 待っているあいだに準備の窓を閉じたら、渡すのをやめる。書きかけは、開き直すと消えている
+      const openPrep = async () => { await page.click(`#dayBody button[data-prep="${s.id}"]`); await page.waitForSelector('#prepModal:not([hidden])'); };
+      await page.click('#prepClose');
+      await openPrep();
+      const left = await press();
+      await page.click('#prepClose');
+      await left.evaluate(() => window.ready(window.nonce));
+      assert.deepEqual(await gotOf(left), []);
+      await left.close();
+      await openPrep();
+      await context.unroute(toAxe);
+
+      // 窓を開けなければ、ポップアップの許可を頼む
+      await page.evaluate(() => { window.openBefore = window.open; window.open = () => null; });
+      await page.click('#prepAxe');
+      assert.match(await page.textContent('#prepAxeMsg'), /ポップアップを許可/);
+      await page.evaluate(() => { window.open = window.openBefore; });
+
+      // HOを消して、すぐ足し直して保存しても、消したHOの秘匿HOと割り当ては残らない
+      await page.click(`#prepSlots [data-slot="${pos}"] button[title="このHOを消す"]`);
+      await page.click('#prepAddSlot');
+      await page.click('#prepSave');
+      await until((d, a) => { const x = d.sessions.find((y) => y.id === a[0]).prep.slots; return x.length === 1 && x[0].pos !== a[1]; }, [s.id, pos]);
+      const again = (await now(s.id)).slots[0];
+      assert.deepEqual([again.label, again.secret, again.assigned], ['HO1', '', '']);
+      pos = again.pos;
+
+      // 足したHOを消しておく。消したHOに秘匿HOの書きかけがあっても、保存したあとは押せる
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '保存しない書きかけ');
+      assert.equal(await page.isDisabled('#prepAxe'), true);
+      await page.click(`#prepSlots [data-slot="${pos}"] button[title="このHOを消す"]`);
+      await page.click('#prepSave');
+      await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 0, s.id);
+      await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepMsg'), /書きかけを片付けました/);
       await page.click('#prepClose');
       await page.waitForSelector('#prepModal', { state: 'hidden' });
     });
@@ -755,7 +911,8 @@ await withDevServer(async (base) => {
       const other = await context.newPage();
       await other.goto(base + made.url.slice(1));
       await other.waitForFunction(() => window.yoki && window.yoki.D, null, { timeout: 30000 });
-      await page.goto(base + made.url.slice(1) + 'admin/#danger');
+      // 開くと端末の控えで先に描き、裏で最新を読む。読み終わる前に消すと、消えたグループを読み直して404になるので、待ってから進む
+      await Promise.all([page.waitForResponse((r) => r.url().endsWith(`/api/g/${made.id}/getConsoleData`)), page.goto(base + made.url.slice(1) + 'admin/#danger')]);
       await page.waitForFunction(() => window.yoki && window.yoki.D, null, { timeout: 30000 });
       assert.equal(await page.isDisabled('#delGroup'), true, '名前を打つまでは押せない');
       await page.fill('#delConfirm', 'e2eの消すグループ');
@@ -769,7 +926,7 @@ await withDevServer(async (base) => {
     });
 
     await step('管理者でない人（ソラ）: 管理画面は403、入口も出ない。自分の名前と備考は直せる', async () => {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+      const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 860 } });
       const sora = await ctx.newPage();
       sora.on('pageerror', (e) => errors.push(e.message));
       await devLogin(sora, base, 'ソラ');
@@ -820,7 +977,7 @@ await withDevServer(async (base) => {
       await page.click('#banForm button[type=submit]');
       await page.waitForSelector(`#opUsers button[data-unban="${SORA}"]`, { timeout: 15000 });
       // 締め出されたソラは、開発用ログインでも入れない
-      const ctx = await browser.newContext();
+      const ctx = await browser.newContext({ reducedMotion: 'reduce' });
       const sora = await ctx.newPage();
       await sora.goto(base);
       await sora.selectOption('#devAs', 'ソラ');
@@ -913,7 +1070,7 @@ await withDevServer(async (base) => {
     });
 
     await step('Googleでログイン: 初めてはDiscord（開発用ログイン）と結びつけ、次からはGoogleだけで入れる。設定で外せる', async () => {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+      const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 860 } });
       const g = await ctx.newPage();
       g.on('pageerror', (e) => errors.push(e.message));
       await g.goto(base);

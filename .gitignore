@@ -2,6 +2,7 @@
 node_modules/
 dist/
 coverage/
+.vitest/
 website/.vitepress/cache/
 
 # スクリーンショットを見比べる用（npm run screenshots -- --out .shots/…）

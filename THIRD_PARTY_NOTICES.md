@@ -10,26 +10,26 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 
 | 名前 | 版 | ライセンス | 著作権 |
 |---|---|---|---|
-| [Material Symbols](https://github.com/google/material-design-icons)（アイコン。@iconify-json/material-symbols） | 1.2.101 | Apache-2.0 | Google |
+| [Material Symbols](https://github.com/google/material-design-icons)（アイコン。@iconify-json/material-symbols） | 1.2.103 | Apache-2.0 | Google |
 | [tailwindcss](https://github.com/tailwindlabs/tailwindcss)（組み立てたCSS） | 4.3.5 | MIT | Copyright (c) Tailwind Labs, Inc. |
 | [@tanstack/history](https://github.com/TanStack/router) | 1.162.5 | MIT | Copyright (c) 2021-present Tanner Linsley |
-| [@tanstack/query-core](https://github.com/TanStack/query) | 5.108.4 | MIT | Copyright (c) 2021-present Tanner Linsley |
-| [@tanstack/react-query](https://github.com/TanStack/query) | 5.108.4 | MIT | Copyright (c) 2021-present Tanner Linsley |
-| [@tanstack/react-router](https://github.com/TanStack/router) | 1.170.46 | MIT | Copyright (c) 2021-present Tanner Linsley |
+| [@tanstack/query-core](https://github.com/TanStack/query) | 5.108.9 | MIT | Copyright (c) 2021-present Tanner Linsley |
+| [@tanstack/react-query](https://github.com/TanStack/query) | 5.108.9 | MIT | Copyright (c) 2021-present Tanner Linsley |
+| [@tanstack/react-router](https://github.com/TanStack/router) | 1.171.0 | MIT | Copyright (c) 2021-present Tanner Linsley |
 | [@tanstack/react-store](https://github.com/TanStack/store) | 0.11.2 | MIT | Copyright (c) 2021 Tanner Linsley |
-| [@tanstack/router-core](https://github.com/TanStack/router) | 1.171.39 | MIT | Copyright (c) 2021-present Tanner Linsley |
+| [@tanstack/router-core](https://github.com/TanStack/router) | 1.172.0 | MIT | Copyright (c) 2021-present Tanner Linsley |
 | [@tanstack/store](https://github.com/TanStack/store) | 0.11.2 | MIT | Copyright (c) 2021 Tanner Linsley |
 | [bcdice](https://github.com/bcdice/bcdice-js) | 4.10.0 | BSD-3-Clause | Copyright (c) 2019, ukatama |
 | [buffer-from](https://github.com/LinusU/buffer-from) | 1.1.2 | MIT | Copyright (c) 2016, 2018 Linus Unnebäck |
 | [cookie-es](https://github.com/unjs/cookie-es) | 3.1.1 | MIT | Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com><br>Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com><br>Copyright (c) 2015 Nathan Friedly <nathan@nfriedly.com> (http://nfriedly.com/) |
-| [hono](https://github.com/honojs/hono) | 4.13.23 | MIT | Copyright (c) 2021 - present, Yusuke Wada and Hono contributors |
+| [hono](https://github.com/honojs/hono) | 5.0.4 | MIT | Copyright (c) 2021 - present, Yusuke Wada and Hono contributors |
 | [isbot](https://github.com/omrilotan/isbot) | 5.2.2 | Unlicense | — |
 | [lodash](https://github.com/lodash/lodash) | 4.18.1 | MIT | Copyright OpenJS Foundation and other contributors <https://openjsf.org/><br>Copyright and related rights for sample code are waived via CC0. Sample |
 | [react](https://github.com/react/react) | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | [react-dom](https://github.com/react/react) | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | [scheduler](https://github.com/react/react) | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| [seroval](https://github.com/lxsmnsyc/seroval) | 1.8.2 | MIT | Copyright (c) Alexis Munsayac |
-| [seroval-plugins](https://github.com/lxsmnsyc/seroval) | 1.8.0 | MIT | Copyright (c) Alexis Munsayac |
+| [seroval](https://github.com/lxsmnsyc/seroval) | 1.9.5 | MIT | Copyright (c) Alexis Munsayac |
+| [seroval-plugins](https://github.com/lxsmnsyc/seroval) | 1.9.1 | MIT | Copyright (c) Alexis Munsayac |
 | [source-map](https://github.com/mozilla/source-map) | 0.6.1 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
 | [source-map-support](https://github.com/evanw/node-source-map-support) | 0.5.21 | MIT | Copyright (c) 2014 Evan Wallace |
 | [use-sync-external-store](https://github.com/react/react) | 1.7.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
@@ -42,7 +42,7 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 
 | 名前 | 版 | ライセンス | 著作権 |
 |---|---|---|---|
-| [Material Symbols](https://github.com/google/material-design-icons)（アイコン。@iconify-json/material-symbols） | 1.2.101 | Apache-2.0 | Google |
+| [Material Symbols](https://github.com/google/material-design-icons)（アイコン。@iconify-json/material-symbols） | 1.2.103 | Apache-2.0 | Google |
 | [vitepress](https://github.com/vuejs/vitepress) | 2.0.0-alpha.21 | MIT | Copyright (c) 2019-present, Yuxi (Evan) You |
 | [vue](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
 | [@vue/runtime-dom](https://github.com/vuejs/core) | 3.5.43 | MIT | Copyright (c) 2018-present, Yuxi (Evan) You |
@@ -60,7 +60,8 @@ Yokiが使っている、第三者のソフトウェアと素材の一覧です�
 
 | 名前 | 版 | ライセンス | 著作権 |
 |---|---|---|---|
-| [yomiyasu](https://github.com/nanaism/yomiyasu)（日本語の検査。`tools/yomiyasu/`） | — | MIT | Copyright (c) 2026 nanaism |
+| [yomiyasu](https://github.com/nanaism/yomiyasu)（日本語の検査。`tools/yomiyasu/`） | 3.6.1 | MIT | Copyright (c) 2026 nanaism |
+| [Unicodeの絵文字のデータ](https://www.unicode.org/Public/emoji/)（yomiyasuに入っている） | 18.0 | Unicode-3.0 | Copyright © 1991-2026 Unicode, Inc. |
 
 ## ライセンスの本文
 
@@ -351,4 +352,48 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
+```
+
+### Unicode License V3
+
+```text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
 ```

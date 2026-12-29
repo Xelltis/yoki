@@ -6,16 +6,20 @@
 import path from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
+import { fastTmp } from './tools/fast-tmp.ts';
 import { appVersion } from './vite.config.ts';
+
+// WorkersのローカルのD1が置かれる一時フォルダ。ディスクの待ちでテストが遅くなったり、時間切れになったりしないように、メモリ上に置く
+process.env.TMPDIR ??= fastTmp('vitest');
 
 export default defineConfig(async (): Promise<ViteUserConfig> => {
   const migrations = await readD1Migrations(path.join(import.meta.dirname, 'migrations'));
   return {
     test: {
-      // 同時に流すのは2つまで。Workerのテストは、1つにつきWorkersの実行環境（workerdとローカルのD1。300MBほど）を1つ立てるので、
-      // 数を決めておかないと、CPUの数に合わせて立ち、メモリを食う（16コアの手元で、CPUの半分の8つでは3GB余り。2つなら2GBに収まり、全部で30秒ほど）。
+      // 同時に流すのは3つまで。Workerのテストは、1つにつきWorkersの実行環境（workerdとローカルのD1。300MBほど）を1つ立てるので、
+      // 数を決めておかないと、CPUの数に合わせて立ち、メモリを食う。16コアの手元で、カバレッジも入れて、3つなら12秒・1.8GB（2つなら16秒・1.6GB、4つなら11秒・2.2GB）。
       // プロジェクトごとに変えると、Vitestがsequence.groupOrderを分けるよう求めるので、ここでそろえる
-      maxWorkers: 2,
+      maxWorkers: 3,
       coverage: {
         provider: 'istanbul',
         include: ['src/worker/**/*.ts', 'src/shared/**/*.ts'],

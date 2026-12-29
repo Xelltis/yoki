@@ -13,13 +13,13 @@
             { "type": "fix", "section": "直したこと" },
             { "type": "perf", "section": "速くしたこと" },
             { "type": "revert", "section": "取り消したこと" },
-            { "type": "docs", "hidden": true },
-            { "type": "style", "hidden": true },
-            { "type": "refactor", "hidden": true },
-            { "type": "test", "hidden": true },
-            { "type": "build", "hidden": true },
-            { "type": "ci", "hidden": true },
-            { "type": "chore", "hidden": true }
+            { "type": "docs", "effect": "hidden" },
+            { "type": "style", "effect": "hidden" },
+            { "type": "refactor", "effect": "hidden" },
+            { "type": "test", "effect": "hidden" },
+            { "type": "build", "effect": "hidden" },
+            { "type": "ci", "effect": "hidden" },
+            { "type": "chore", "effect": "hidden" }
           ]
         }
       }

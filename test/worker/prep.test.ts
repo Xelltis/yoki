@@ -36,12 +36,22 @@ describe('HOの枠と締め切り', () => {
       ],
     });
     await ok(G.sora, G.id, 'setSlotHope', { id: 'S001', name: 'ソラ', hopes: [2] });
-    const again = await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [{ pos: 2, label: 'HO2（記者）', summary: '' }, { pos: 3, label: 'HO3' }] });
+    const again = await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [{ pos: 2, label: 'HO2（記者）', summary: '' }, { pos: 3, label: 'HO3' }], sheetDue: '' });
     expect(again.message).toBe('「港」の準備を保存しました（HO 2個）');
     expect(prepOf(again).sheetDue).toBe('');
     expect(prepOf(again).slots.map((x: any) => [x.pos, x.label, x.hopes])).toEqual([[2, 'HO2（記者）', { ソラ: 1 }], [3, 'HO3', {}]]);
     // 枠を全部消す
     expect(prepOf(await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: [] })).slots).toEqual([]);
+  });
+
+  test('送らなかったほうは今のまま。締め切りだけを変えても、ほかのGMが足したHOと秘匿HOは消えない', async () => {
+    await withSecret();
+    const r = await ok(G.komachi, G.id, 'savePrep', { id: 'S001', sheetDue: T(3) });
+    expect(r.message).toBe('「港」の準備を保存しました（HO 2個・キャラシの締め切り ' + T(3) + '）');
+    expect(prepOf(r).slots.map((x: any) => [x.label, x.summary, x.secret, x.assigned])).toEqual([['HO1', '探偵', '犯人は執事', 'ソラ'], ['HO2', '記者', '', '']]);
+    const only = await ok(G.komachi, G.id, 'savePrep', { id: 'S001', slots: slots().slice(0, 1) });
+    expect([prepOf(only).sheetDue, prepOf(only).slots.length]).toEqual([T(3), 1]);
+    expect(prepOf(await ok(G.komachi, G.id, 'savePrep', { id: 'S001', sheetDue: '' })).sheetDue).toBe('');
   });
 
   test('締め切りを変えると、締め切り前の催促の印が消える。同じなら残る', async () => {

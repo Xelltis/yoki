@@ -14,6 +14,12 @@ import Icons from 'unplugin-icons/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { reactIconCompiler } from './tools/icons.ts';
 
+/*
+ * 開発サーバーでは、要求ごとの動きの記録（Cloudflareの道具の、手元のobservability）を取らない。記録は .wrangler/state に溜まり続け、消されない。
+ * 3か月ほどで900MBを超え、書き込みに時間がかかって、1回の返事が5msから1秒前後まで遅くなっていた。見たいときは X_LOCAL_OBSERVABILITY=true npm run dev
+ */
+process.env.X_LOCAL_OBSERVABILITY ??= 'false';
+
 /**
  * 公開しているリポジトリ（owner/name）。deploy.ymlはYOKI_REPOSITORYで渡す。Workers Buildsは渡さないので、Gitのoriginから読む。
  * 分からなければ空（運営の管理画面の「更新」が、GitHubの画面での更新を案内する）
@@ -122,8 +128,8 @@ export default defineConfig(({ command }) => ({
     Icons({ compiler: reactIconCompiler, scale: 1 }),
     cloudflare({
       configPath: path.join(import.meta.dirname, 'wrangler.jsonc'),
-      // ローカルのD1などを、wranglerのコマンド（npm run db:migrate:local）と同じ場所に置く
-      persistState: { path: path.join(import.meta.dirname, '.wrangler/state') },
+      // ローカルのD1などを、wranglerのコマンド（npm run db:migrate:local）と同じ場所に置く。e2eなどは、その写しを使う（test/e2e/dev-server.js）
+      persistState: { path: process.env.YOKI_STATE_DIR ?? path.join(import.meta.dirname, '.wrangler/state') },
       // 公開するCloudflareごとの値は、組み立てのときだけ入れる（開発サーバーはwrangler.jsoncと .dev.varsのまま）
       config: command === 'build' ? deployValues : undefined,
     }),

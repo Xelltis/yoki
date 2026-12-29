@@ -64,7 +64,7 @@ website/           サイト（VitePress。GitHub Pages に公開する）。紹
 docs/              作りの説明（architecture.md）と、公開と更新の仕組み（deployment.md）
 wrangler.jsonc     Worker の設定（D1・cron）。公開する Cloudflare ごとの値（D1 の ID など）は書かない
 vite.config.ts     開発サーバーと組み立て。公開のときに、Cloudflare ごとの値を組み立てた設定に入れる
-tools/lint-ja.mjs  文書の日本語の検査（yomiyasu。tools/yomiyasu/ に本家のまま置いたものを動かす）
+tools/lint-ja.mjs  文書の日本語の検査（yomiyasu。tools/yomiyasu/ に本家のまま置いたものを動かす。英数字の前後の空白は ja_space.py で見る）
 tools/shims/       npm audit に出る部品の差し替え（package.json の overrides）
 tools/icons.ts     アイコン（unplugin-icons）の決まり。使ってよい集まりとライセンス、SVG を React の部品にする変換（アプリとサイトで使う）
 tools/release/     バージョンを出すときに package.json のバージョンを書き換えてコミットする（semantic-release のプラグイン）
@@ -92,9 +92,13 @@ npm run e2e          ブラウザで通しで確かめる（開発サーバー�
 
 サーバーのテストは、Workersの実行環境（`@cloudflare/vitest-plugin`）でローカルのD1にマイグレーションを当てて動かす。Discordへの送信は差し替えて記録する。Workerは、`test/worker/helpers.ts` の `fetchWorker`（`call`・`postJson` もこれを使う）でアプリ（`src/worker/app.ts`）を直に呼ぶ。`cloudflare:test` の `SELF.fetch` は使わない。呼ぶたびに少しずつ遅くなり、数百回呼ぶと1回に数十msかかるようになるため。
 
-実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に2つまでにし（`vitest.config.ts` の `maxWorkers`）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
+実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に3つまでにし（`vitest.config.ts` の `maxWorkers`。全部で2GBに収まる）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
 
-サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100% を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
+テストとe2eのD1は、Linuxではメモリ上の一時フォルダに置く（`tools/fast-tmp.ts`）。D1（SQLite）は書くたびにディスクを待つので、ディスクに置くと、ほかの処理と重なったときに何倍も遅くなり、時間切れで落ちることがある。e2eは、手元のD1（`.wrangler/state`）の写しで動かすので、手元の開発のデータは変わらない。
+
+開発サーバーは、要求ごとの動きの記録を取らない（`vite.config.ts`）。前のバージョンで動かしていたなら、溜まった記録が `.wrangler/state/v3/observability` に残っている（900MBを超えることもある）。開発のデータは入っていないので、開発サーバーを止めてから、このフォルダごと消してよい。
+
+サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100%を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
 
 lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-eslint）が、このリポジトリのTypeScript 7にまだ対応していないため。警告も止める（`--deny-warnings`）。
 
@@ -108,7 +112,7 @@ lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-esl
 
 Workersのテスト用の道具（`@cloudflare/vitest-plugin`）は、miniflareのバージョンを固定して抱えている。wranglerが使うminiflareと同じものを固定しているバージョンを選び、アプリと同じ実行環境で確かめる。どちらかを上げたら、もう一方も合わせる（テストが確かめる）。
 
-Dependabotが、npmの依存とGitHub Actionsの新しいバージョンを、毎週月曜にPRにする（`.github/dependabot.yml`）。小さい上げ（minorとpatch）は1つのPRにまとめ、npmは出てから7日たったバージョンだけを出す。脆弱性を直すPR（セキュリティの更新）は、リポジトリの設定で入れてあり、待たずに出る。コミットの説明は `build(deps)`・`build(deps-dev)`・`ci(deps)` なので、マージしてもバージョンは出ない。まだ動かない大きい上げ（今はconventional-changelog-conventionalcommits 10）は、理由と一緒に `ignore` に書いて止める。PRの確かめが次のところで止まったら、PRのブランチで直してからマージする。
+Dependabotが、npmの依存とGitHub Actionsの新しいバージョンを、毎週月曜にPRにする（`.github/dependabot.yml`）。小さい上げ（minorとpatch）は1つのPRにまとめ、npmは出てから7日たったバージョンだけを出す。脆弱性を直すPR（セキュリティの更新）は、リポジトリの設定で入れてあり、待たずに出る。コミットの説明は `build(deps)`・`build(deps-dev)`・`ci(deps)` なので、マージしてもバージョンは出ない。まだ動かない大きい上げ（今は、`wrangler.jsonc` を読まなくなった `@cloudflare/vite-plugin` 2）は、理由と一緒に `ignore` に書いて止める。PRの確かめが次のところで止まったら、PRのブランチで直してからマージする。
 
 | 上げたもの | 直すところ |
 |---|---|
@@ -153,7 +157,7 @@ npm run site:build   組み立てる（website/.vitepress/dist/）
 
 ## 書くときの決まり
 
-**日本語は[yomiyasu](https://github.com/nanaism/yomiyasu)の書き方にそろえる。** 英数字の前後に半角空白を入れない（「Googleでログイン」「1つ」）。画面の文・文書・コミットの説明のどれも同じ。ただし、日付と時刻・IDと名前のような区切りの空白と、絵文字のあとの空白は残す。Markdownの文書は `npm run lint:ja`（`tools/lint-ja.mjs`）が、`tools/yomiyasu/` に置いたyomiyasuの検査（`yomiyasu_lint.py`。Python 3の標準ライブラリだけで動く）で確かめ、指摘があれば止まる。lefthookはコミットするMarkdownを、`npm run lint` とCIは全部を確かめる。検査を新しいバージョンにするときは、本家の `scripts/yomiyasu_lint.py` と `LICENSE` をそのまま置き換える。Claude Codeには、yomiyasuのプラグイン（`.claude/settings.json`）が入る。
+**日本語は[yomiyasu](https://github.com/nanaism/yomiyasu)の書き方にそろえる。** 英数字の前後に半角空白を入れない（「Googleでログイン」「1つ」）。画面の文・文書・コミットの説明のどれも同じ。ただし、日付と時刻・IDと名前のような区切りの空白と、絵文字のあとの空白は残す。Markdownの文書は `npm run lint:ja`（`tools/lint-ja.mjs`）が、`tools/yomiyasu/` に置いたyomiyasuの検査（`yomiyasu_lint.py`。Python 3の標準ライブラリだけで動く）で確かめ、指摘があれば止まる。見直しの候補（info）と、同じ文末の続きでは止めない。文末を散らすためだけに書き換えると、意味の取りにくい文になるため。画面に出している名前が指摘されたら、`.yomiyasu-words/allow.txt` に足す。lefthookはコミットするMarkdownを、`npm run lint` とCIは全部を確かめる。検査を新しいバージョンにするときは、本家の `scripts/` の `yomiyasu_lint.py`・`markdown_visibility.py` と、`LICENSE`・`UNICODE-LICENSE.txt` をそのまま置き換え、`npm run notices` で断り書きを書き出し直す。Claude Codeには、yomiyasuのプラグイン（`.claude/settings.json`）が入る。
 
 **日付は日本時間で扱う。** WorkersはUTCで動く。日付と時刻は `src/worker/lib/jst.ts` を使い、`new Date(y, m, d)` や `getHours()` は使わない。
 
@@ -203,6 +207,6 @@ typeは、バージョンの上げ方と、各地のYokiの「更新」に出る
 
 コミットのtypeがバージョンの上げ方を決めるので、typeを正しく付ける。各地のYokiは、バージョンを飛ばして上げることがある。表の変更（`migrations/`）は、前のバージョンから順に当たれば動くように書く。
 
-`semantic-release` と、見出しを日本語にする `conventional-changelog-conventionalcommits` は開発用の依存に入れる。手元で `GITHUB_TOKEN=$(gh auth token) npx semantic-release --dry-run --no-ci` とすると、次のバージョンと変わったことの一覧を、何も作らずに確かめられる。`conventional-changelog-conventionalcommits` は、semantic-releaseが使う書き出しの部品と同じ世代（今は9）にそろえる（10はsemantic-release 25では動かない）。
+`semantic-release` と、見出しを日本語にする `conventional-changelog-conventionalcommits` は開発用の依存に入れる。手元で `GITHUB_TOKEN=$(gh auth token) npx semantic-release --dry-run --no-ci` とすると、次のバージョンと変わったことの一覧を、何も作らずに確かめられる。`conventional-changelog-conventionalcommits` は、semantic-releaseが使う書き出しの部品（`conventional-changelog-writer`）で描けるバージョンにする（今の10は、semantic-release 26で描ける）。一覧に出さないtypeは、`.releaserc.json` に `"effect": "hidden"` と書く（9までの `"hidden": true` は、10では無視されて一覧に出てしまう）。
 
 npm auditは0件に保つ。semantic-releaseが抱える2つは、`tools/shims/` の差し替えに替えている（`package.json` の `overrides`）。`micromatch` は直ったバージョンの無い `braces` に頼るので、同じ呼び方を `picomatch` で動かすものに替える。`@semantic-release/npm` はnpm本体を同梱し、その中の部品が指摘されるので、何もしないものに替える（npmには公開しない。`.releaserc.json` でプラグインを決めているので、ふだんは読み込まれない）。semantic-releaseを上げたら、`npm audit` と `--dry-run` で確かめる。

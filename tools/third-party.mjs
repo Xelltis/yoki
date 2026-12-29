@@ -69,8 +69,12 @@ function insideBcdice() {
 
 /** リポジトリに置いているもの */
 function vendored() {
-  const lic = read('tools/yomiyasu/LICENSE');
-  return [{ name: 'yomiyasu', note: '日本語の検査。`tools/yomiyasu/`', version: '—', license: 'MIT', url: 'https://github.com/nanaism/yomiyasu', copyright: lic.split('\n').filter((l) => /^copyright\b/i.test(l.trim())) }];
+  const copyright = (file) => read('tools/yomiyasu/' + file).split('\n').map((l) => l.trim()).filter((l) => /^copyright (\(c\)|©)/i.test(l));
+  const lint = read('tools/yomiyasu/yomiyasu_lint.py');
+  return [
+    { name: 'yomiyasu', note: '日本語の検査。`tools/yomiyasu/`', version: /^__version__ = "([\d.]+)"/m.exec(lint)[1], license: 'MIT', url: 'https://github.com/nanaism/yomiyasu', copyright: copyright('LICENSE') },
+    { name: 'Unicodeの絵文字のデータ', note: 'yomiyasuに入っている', version: /^_EMOJI_DATA_VERSION = "([\d.]+)"/m.exec(lint)[1], license: 'Unicode-3.0', url: 'https://www.unicode.org/Public/emoji/', copyright: copyright('UNICODE-LICENSE.txt') },
+  ];
 }
 
 /** ライセンスの本文（SPDX → 見出しと本文） */
@@ -83,6 +87,7 @@ function licenseTexts() {
     'Apache-2.0': { title: 'Apache License 2.0', text: read('tools/licenses/Apache-2.0.txt') },
     'BSD-3-Clause': { title: 'BSD 3-Clause License', text: read('tools/licenses/BSD-3-Clause.txt') },
     Unlicense: { title: 'The Unlicense', text: read('tools/licenses/Unlicense.txt') },
+    'Unicode-3.0': { title: 'Unicode License V3', text: read('tools/yomiyasu/UNICODE-LICENSE.txt') },
   };
 }
 

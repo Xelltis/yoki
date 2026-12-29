@@ -32,6 +32,7 @@ export function consoleData(ctx: Ctx): ConsoleData {
     isAdmin: ctx.actor.isAdmin,
     admins: ctx.members.filter((m) => m.isAdmin).map((m) => m.name),
     appUrl: ctx.appUrl,
+    axeUrl: ctx.axeUrl,
     today: ctx.today,
     loadedAt: fmtDateTime(ctx.now),
     members: ctx.members.map((m) => ({

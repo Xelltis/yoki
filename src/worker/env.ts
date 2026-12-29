@@ -25,4 +25,9 @@ export type Bindings = Env & {
   APP_REPOSITORY?: string;
   /** 新しい版を見に行く元のリポジトリ（owner/name）。組み立てのときに入る。無ければ本家（update/config.ts） */
   UPSTREAM_REPOSITORY?: string;
+  /**
+   * ユドナリウムAxe（オンラインセッションの卓のWebアプリ）のアドレス（https://…。下の階層でもよい）。置くと、卓の準備の窓のGMに
+   * 「Axeで部屋を用意する」が出る（lib/axe.ts）。無ければ出さない。開発サーバーでは、置かなければ手元のAxeを使う
+   */
+  AXE_URL?: string;
 };

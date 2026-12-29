@@ -32,7 +32,9 @@ export async function reloadLog(ctx: Ctx): Promise<void> {
 }
 
 export async function loadGroup(
-  db: D1Database, groupId: string, actor: Actor, appUrl: string, now = new Date(), bot: Bot = { token: '', clientId: '' }, googleReady = false,
+  db: D1Database, groupId: string, actor: Actor, appUrl: string, now = new Date(), bot: Bot = { token: '', clientId: '' },
+  /** 画面に渡す設定。googleReadyはGoogle連携を使えるか、axeUrlはユドナリウムAxeのアドレス（画面の要求のときだけrpc.tsが渡す） */
+  opts: { googleReady?: boolean; axeUrl?: string } = {},
 ): Promise<Ctx> {
   const today = jst(now).ymd;
   const at = now.toISOString();
@@ -258,7 +260,8 @@ export async function loadGroup(
     buttons: buttons_on === 1,
     feed: rows<{ token: string; scope: FeedScope }>(11)[0] ?? null,
     google: rows<GoogleLinkRow>(12)[0] ?? null,
-    googleReady,
+    googleReady: opts.googleReady ?? false,
+    axeUrl: opts.axeUrl ?? '',
     googleLoginEmail: rows<{ email: string }>(13)[0]?.email ?? '',
     availGoogle,
     scenarios,

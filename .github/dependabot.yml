@@ -20,8 +20,8 @@ updates:
       include: scope
     # 大きい上げのうち、まだ動かないもの。動くようになったら外す
     ignore:
-      # 10は、semantic-releaseの書き出しの部品（conventional-changelog-writer 8）では描けない（CONTRIBUTING.mdの「バージョンを出す」）
-      - dependency-name: conventional-changelog-conventionalcommits
+      # 2は、設定をcloudflare.config.tsだけから読み、wrangler.jsoncを読まない。「Deploy to Cloudflare」のボタンは、D1のIDをwrangler.jsoncに書く（docs/deployment.md）
+      - dependency-name: '@cloudflare/vite-plugin'
         update-types: [version-update:semver-major]
     groups:
       # vitestと@vitest/*の大きい上げは、一緒でないと入らないので1つのPRにする

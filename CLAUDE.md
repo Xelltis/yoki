@@ -35,13 +35,13 @@ Yoki。TRPGの卓の予定を、Discordサーバーの仲間と管理するWeb�
 
 いつも: `npm test`・`npm run typecheck`・`npm run lint`。
 
-サーバー（`src/worker`）を変えたら: `npm run test:coverage`。カバレッジは100% を保つ（下回ると失敗する）。外すのは、テストの環境で動かせない道だけ（CONTRIBUTING.mdの「テスト」）。
+サーバー（`src/worker`）を変えたら: `npm run test:coverage`。カバレッジは100%を保つ（下回ると失敗する）。外すのは、テストの環境で動かせない道だけ（CONTRIBUTING.mdの「テスト」）。
 
 画面（`src/client/`）を変えたら: `npm run e2e`。見た目が変わったら `npm run screenshots` で撮り直し、画像もコミットする。
 
 サイト（`website/`）を変えたら: `npm run site:build`。
 
-Markdownの文書を変えたら: `npm run lint:ja`。yomiyasuの指摘（比喩の動詞・同じ文末の3つの続き・箇条書きの多すぎ・英単語の前後の空白など）が1件でもあれば止まる。直すときは、意味を変えずに言い回しを変える（文をつなぐ・文末を「です」「ください」にするなど）。
+Markdownの文書を変えたら: `npm run lint:ja`。yomiyasuの指摘（比喩の動詞・大げさな語・箇条書きの多すぎなど）か、英数字の前後の半角空白が1件でもあれば止まる。直すときは、意味を変えずに、読む人に分かる文に書き直す。同じ文末が続くだけでは止まらないので、文末を散らすために「〜する仕組みです」「〜の形です」と書かない。画面に出している名前が指摘されたら、`.yomiyasu-words/allow.txt` に足す。
 
 サービスアイコン（`brand/yoki.png`）を変えたら: `npm run icons` で書き出し、出したファイルもコミットする。ロゴが写るので `npm run screenshots` も撮り直す。
 
