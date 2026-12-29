@@ -7,13 +7,13 @@ import { useConsole } from '../context';
 import { axeSessionNow, handToAxe } from '../model/axe';
 
 const TEXT = {
-  hint: 'グループと卓の名前、システム、日程、GM・参加者・見学の人とキャラクターの名前、HO（秘匿HOも）、キャラシのURLを渡します。',
+  hint: 'グループと卓の名前、卓の番号、グループのページのアドレス、システム、日程、GM・参加者・見学の人とキャラクターの名前、HO（秘匿HOも）、キャラシのURLを渡します。',
   drafting: '保存していないHOの書きかけがあります。先に保存してください。',
   waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
   reading: 'Axeから返事が来ました。渡す内容を読んでいます。この窓を閉じると、渡すのをやめます。',
   slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、この窓を開いたまま待ってください。',
   blocked: 'Axeの窓を開けませんでした。ブラウザで、このページのポップアップを許可してから、もう一度押してください。',
-  timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。',
+  timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。続くときは、Yokiの運営者に、Axeのアドレスの設定を確かめてもらってください。',
   unread: 'Axeには渡していません。開いたAxeの窓を閉じてください。',
   closed: 'Axeの窓が閉じられたか、Axeとのつながりが切れたので、渡していません。',
 };
@@ -49,6 +49,7 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
       done: (result, reason) => {
         setState('');
         setFailed(result === 'sent' ? '' : reason + TEXT[result]);
+        // Axeが受け取ったかは分からない（受け取りの返事は約束に無い）ので、渡したとは言い切らない
         if (result === 'sent') toast('Axeに卓を送りました。Axeの画面で確かめてください');
       },
     });

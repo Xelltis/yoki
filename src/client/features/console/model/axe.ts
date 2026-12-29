@@ -33,6 +33,7 @@ export type AxeSession = {
 /** 送った・窓を開けなかった（ポップアップの許可が無い）・返事が来なかった・渡す中身を読めなかった・送る前にAxeの窓が閉じられた（Axeのページが Cross-Origin-Opener-Policy を付けて、つながりが切れたときも） */
 export type AxeResult = 'sent' | 'blocked' | 'timeout' | 'unread' | 'closed';
 
+/** 渡す卓を作る。行けなくなった人も、参加者のまま入れる（印は渡さない。Axeと決めた） */
 export function axeSession(d: ConsoleData, s: ConsoleSession, nonce: string): AxeSession {
   return {
     type: 'yoki:session', v: 1, nonce,
