@@ -124,6 +124,29 @@ describe('書き込みと読み込みが重なったとき', () => {
   });
 });
 
+describe('この端末の書き込みが済んでから読む（latest）', () => {
+  test('返事待ちの書き込みが全部済むまで読まない。失敗しても進む。画面のデータは変えない', async () => {
+    const boot = sync.refresh('boot'); reads()[0]!.resolve(data('A')); await boot;
+    const a = sync.write('saveSlotSecret', {}), b = sync.write('assignSlots', {});
+    let got = '';
+    const latest = sync.latest().then((d) => { got = d.title; });
+    calls.find((c) => c.name === 'saveSlotSecret')!.reject(new RpcError('fail', '断られた')); await expect(a).rejects.toThrow();
+    await flush();
+    expect(reads()).toHaveLength(1);
+    calls.find((c) => c.name === 'assignSlots')!.resolve({ data: data('B') }); await b;
+    await flush();
+    expect(reads()).toHaveLength(2);
+    reads()[1]!.resolve(data('C')); await latest;
+    expect([got, shown()]).toEqual(['C', 'B']);
+  });
+
+  test('返事待ちが無ければ、すぐ読む', async () => {
+    const latest = sync.latest();
+    reads()[0]!.resolve(data('A'));
+    expect((await latest).title).toBe('A');
+  });
+});
+
 describe('ログインとグループ', () => {
   test('ログインが切れたらログインし直しに行く（3回目からは止めて案内する）', async () => {
     const store = new Map<string, string>();

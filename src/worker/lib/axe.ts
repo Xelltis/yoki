@@ -5,6 +5,15 @@
 /** 開発サーバーで、AXE_URLを置いていないときに使う手元のAxe（Axeの開発サーバーの既定のポート） */
 export const DEV_AXE_URL = 'http://localhost:4200/';
 
+/** 使えないアドレスのことを、ログに出したか（要求のたびに出さない） */
+let warned = false;
+/** 値があるのに使えない。運営者がログで気づけるようにする（値は出さない） */
+function unusable(why: string): string {
+  if (!warned) console.warn('AXE_URLを使えません: ' + why);
+  warned = true;
+  return '';
+}
+
 /**
  * Axeのアドレス。置いていない・読めないときは空。下の階層（https://example.com/axe/）に置かれることがあるので、パスは残し、? と # から後ろは捨てる。
  * httpsだけを受け付ける（開発で使う手元のアドレスだけはhttpも通す）
@@ -16,9 +25,9 @@ export function axeBase(env: { AXE_URL?: string }): string {
   try {
     url = new URL(raw);
   } catch {
-    return '';
+    return unusable('https:// から始まるアドレスではありません');
   }
   const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return '';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return unusable('https:// だけを使えます');
   return url.origin + url.pathname;
 }

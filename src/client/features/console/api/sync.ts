@@ -77,6 +77,8 @@ export class ConsoleSync {
   readonly view: Store<SyncView>;
   /** 返事待ちの書き込みの数 */
   private pending = 0;
+  /** 返事待ちの書き込みが無くなるのを待っている処理（latest） */
+  private idle: (() => void)[] = [];
   /** 当てるのを見送ったデータがある（書き込みの返事が全部来たら読み直す） */
   private stale = false;
   private last = 0;
@@ -198,6 +200,12 @@ export class ConsoleSync {
     }
   }
 
+  /** この端末の書き込みが全部済んでから、サーバーの今のデータを読む（画面には当てない）。画面のデータより新しいものが要るとき */
+  async latest(): Promise<ConsoleData> {
+    while (this.pending) await new Promise<void>((go) => { this.idle.push(go); });
+    return this.call<ConsoleData>('getConsoleData');
+  }
+
   /** 書き込みの返事のデータを当てる。ほかの書き込みが返事待ちなら見送る。データが付いていなければ読み直す */
   take(r: { data?: ConsoleData } | null | undefined): void {
     if (r && r.data) {
@@ -231,6 +239,7 @@ export class ConsoleSync {
   }
 
   private afterWrites(): void {
+    if (!this.pending) for (const go of this.idle.splice(0)) go();
     if (!this.pending && this.stale && this.data()) { this.stale = false; void this.refresh('quiet'); }
   }
 

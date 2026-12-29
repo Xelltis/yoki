@@ -1,11 +1,12 @@
 // ユドナリウムAxeとの連携: 運営者が置いたアドレスを確かめ、画面データに載せる。渡すのは画面（test/client/axe.test.ts）
 import { env } from 'cloudflare:test';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { app } from '../../src/worker/app';
 import { axeBase, DEV_AXE_URL } from '../../src/worker/lib/axe';
 import { ORIGIN, SID, setupGroup } from './helpers';
 
 test('置いたアドレスのパスまでを使い、? と # から後ろは捨てる。httpsだけ（手元のアドレスはhttpも）。読めなければ空', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   expect(axeBase({ AXE_URL: 'https://example.com/axe/' })).toBe('https://example.com/axe/');
   expect(axeBase({ AXE_URL: 'https://example.com/axe/index.html?room=1#top' })).toBe('https://example.com/axe/index.html');
   expect(axeBase({ AXE_URL: 'https://axe.example' })).toBe('https://axe.example/');
@@ -16,6 +17,8 @@ test('置いたアドレスのパスまでを使い、? と # から後ろは捨
   expect(axeBase({ AXE_URL: 'javascript:alert(1)' })).toBe('');
   expect(axeBase({ AXE_URL: 'axe.example' })).toBe('');
   expect(axeBase({ AXE_URL: '' })).toBe('');
+  // 使えない値のことは、ログに1回だけ出す。値は出さない
+  expect(warn.mock.calls).toEqual([['AXE_URLを使えません: https:// だけを使えます']]);
 });
 
 test('開発サーバーでは、置いていなければ手元のAxeを使う', () => {
