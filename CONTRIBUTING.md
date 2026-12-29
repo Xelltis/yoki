@@ -92,7 +92,9 @@ npm run e2e          ブラウザで通しで確かめる（開発サーバー�
 
 サーバーのテストは、Workersの実行環境（`@cloudflare/vitest-plugin`）でローカルのD1にマイグレーションを当てて動かす。Discordへの送信は差し替えて記録する。Workerは、`test/worker/helpers.ts` の `fetchWorker`（`call`・`postJson` もこれを使う）でアプリ（`src/worker/app.ts`）を直に呼ぶ。`cloudflare:test` の `SELF.fetch` は使わない。呼ぶたびに少しずつ遅くなり、数百回呼ぶと1回に数十msかかるようになるため。
 
-実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に2つまでにし（`vitest.config.ts` の `maxWorkers`）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
+実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に3つまでにし（`vitest.config.ts` の `maxWorkers`。全部で2GBに収まる）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
+
+テストとe2eのD1は、Linuxではメモリ上の一時フォルダに置く（`tools/fast-tmp.ts`）。D1（SQLite）は書くたびにディスクを待つので、ディスクに置くと、ほかの処理と重なったときに何倍も遅くなり、時間切れで落ちることがある。e2eは、手元のD1（`.wrangler/state`）の写しで動かすので、手元の開発のデータは変わらない。
 
 サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100%を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
 
