@@ -17,7 +17,9 @@ Workerのsecretの `AXE_URL` に、Axeのアドレスを入れます。`https://
 | ボタンで設置した | Cloudflareの画面のWorkers（Workers & Pages）で `yoki` を開き、「Settings」→「Variables and Secrets」に `AXE_URL` を種類「Secret」で足す |
 | GitHub Actionsで公開している | environment「production」の変数 `YOKI_AXE_URL` に入れて、公開し直す |
 
-グループの画面を読み込み直すと、ボタンが出ます。使うのをやめるときは、Cloudflareの画面で `AXE_URL` を消してください。
+グループの画面を読み込み直すと、ボタンが出ます。
+
+使うのをやめるときは、Cloudflareの画面で `AXE_URL` を消してください。GitHub Actionsで公開しているなら、変数 `YOKI_AXE_URL` も消します。変数が残っていると、次に公開したときに `AXE_URL` が元に戻ります。
 
 ## Axeに渡すもの
 
