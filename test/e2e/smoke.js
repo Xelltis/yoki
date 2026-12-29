@@ -851,7 +851,8 @@ await withDevServer(async (base) => {
       const other = await context.newPage();
       await other.goto(base + made.url.slice(1));
       await other.waitForFunction(() => window.yoki && window.yoki.D, null, { timeout: 30000 });
-      await page.goto(base + made.url.slice(1) + 'admin/#danger');
+      // 開くと端末の控えで先に描き、裏で最新を読む。読み終わる前に消すと、消えたグループを読み直して404になるので、待ってから進む
+      await Promise.all([page.waitForResponse((r) => r.url().endsWith(`/api/g/${made.id}/getConsoleData`)), page.goto(base + made.url.slice(1) + 'admin/#danger')]);
       await page.waitForFunction(() => window.yoki && window.yoki.D, null, { timeout: 30000 });
       assert.equal(await page.isDisabled('#delGroup'), true, '名前を打つまでは押せない');
       await page.fill('#delConfirm', 'e2eの消すグループ');
