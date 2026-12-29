@@ -5,7 +5,7 @@ import { spacedWords } from '../../tools/ja-space.mjs';
 const at = (...lines) => spacedWords(lines.join('\n')).map((f) => f.line);
 
 test('空白があれば、行の番号で指摘する。1文字の数字・行の頭・点を含む語・後ろが漢字の語・見出し・表も見る', () => {
-  expect(at('Googleでログインします。', 'ここから Google でログイン', 'Google でログイン', 'この 1 つを使う', 'ここから v1.98.0 を使う', 'Google 連携を使う', '## Yoki の使い方', '| 1 つ | 2 |')).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  expect(at('Googleでログインします。', 'ここから Google でログイン', 'Google でログイン', 'この 1 つを使う', 'ここから v1.98.0 を使う', 'Google 連携を使う', '## Yoki の使い方', '| 1 つ | 2 |', '**Yoki** は使う', '100% を保つ')).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   expect(spacedWords('  - Google でログイン')).toEqual([{ line: 1, snippet: '- Google でログイン' }]);
 });
 

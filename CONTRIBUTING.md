@@ -94,7 +94,7 @@ npm run e2e          ブラウザで通しで確かめる（開発サーバー�
 
 実行環境（workerdとローカルのD1。1つ300MBほど）は、同時に2つまでにし（`vitest.config.ts` の `maxWorkers`）、ファイルが変わっても使い回す（`isolate: false`）。ファイルごとに立て直すと、その手間とメモリがファイルの数だけかかる。D1はテストのたびに `test/worker/setup.ts` が空にし、差し替えた関数（`vi.spyOn`）もテストのたびに戻すので、ファイルどうしは混ざらない。テストを足すときも、差し替えたものは戻してください。画面のテストも、ファイルごとにNodeのプロセスを立て直さない。
 
-サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100% を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
+サーバー（`src/worker`）と共有の型（`src/shared`）のカバレッジは、文・分岐・関数・行のすべてで100%を保つ。通らない道を足したら、テストも足す。テストの環境では動かせない道（本番だけの分かれ道など）だけ、理由を書いて `/* istanbul ignore … -- @preserve 理由 */` で外す（`@preserve` が無いと、組み立てのときにコメントが消えて効かない）。画面（`src/client`）はe2eで確かめる。グループの画面のデータの読み書きの順番（`features/console/api/sync.ts`）と、サーバーの呼び出し（`features/console/api/rpc.ts`）だけは、単体テスト（`test/client/console-sync.test.ts`・`test/client/rpc.test.ts`）でも確かめる。
 
 lintはoxlint（`.oxlintrc.json`）。ESLintのTypeScript対応（typescript-eslint）が、このリポジトリのTypeScript 7にまだ対応していないため。警告も止める（`--deny-warnings`）。
 

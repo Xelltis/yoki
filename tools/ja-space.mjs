@@ -1,7 +1,7 @@
 // 日本語と英数字のあいだの半角空白（「Google でログイン」「1 つ」）を見つける。yomiyasu 3からこの規則が無くなったので、日本語の検査（lint-ja.mjs）が一緒に見る。
 // 見ないもの: コード、リンクと画面の部品（<Ui> など。前後は読みやすいように空けてよい）、「」で引いた名前（ほかのサービスの画面の「Git アカウント」など）、先頭の設定（frontmatter）
 const JA = '[ぁ-んァ-ヶー一-龥々]';
-const SPACED = new RegExp(`${JA} +[A-Za-z0-9]|[A-Za-z0-9] +${JA}`);
+const SPACED = new RegExp(`${JA} +[A-Za-z0-9]|[A-Za-z0-9%] +${JA}`);
 const SKIP = /`[^`]+`|!?\[[^\]]*\]\([^)]*\)|「[^」]*」|<(\w+)[^>]*>.*?<\/\1>|<[^>]*>/g;
 
 /** @returns {{ line: number, snippet: string }[]} */
@@ -11,8 +11,8 @@ export function spacedWords(text) {
   for (let i = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (/^(```|~~~)/.test(line)) { code = !code; continue; }
-    // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）
-    if (!code && SPACED.test(line.replace(SKIP, '◇'))) found.push({ line: i + 1, snippet: line });
+    // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）。太字の印は外して見る
+    if (!code && SPACED.test(line.replace(SKIP, '◇').replace(/\*+/g, ''))) found.push({ line: i + 1, snippet: line });
   }
   return found;
 }

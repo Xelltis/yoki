@@ -35,7 +35,7 @@ Yoki。TRPGの卓の予定を、Discordサーバーの仲間と管理するWeb�
 
 いつも: `npm test`・`npm run typecheck`・`npm run lint`。
 
-サーバー（`src/worker`）を変えたら: `npm run test:coverage`。カバレッジは100% を保つ（下回ると失敗する）。外すのは、テストの環境で動かせない道だけ（CONTRIBUTING.mdの「テスト」）。
+サーバー（`src/worker`）を変えたら: `npm run test:coverage`。カバレッジは100%を保つ（下回ると失敗する）。外すのは、テストの環境で動かせない道だけ（CONTRIBUTING.mdの「テスト」）。
 
 画面（`src/client/`）を変えたら: `npm run e2e`。見た目が変わったら `npm run screenshots` で撮り直し、画像もコミットする。
 
