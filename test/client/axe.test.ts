@@ -72,7 +72,7 @@ function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof
   const sent: { message: unknown; to: string }[] = [];
   const results: string[] = [];
   const hears = new Set<(ev: unknown) => void>();
-  const win = { closed: false, postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
+  const win = { closed: false, close: vi.fn(), postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
   const open = vi.fn((_url: string, _target: string) => (opened ? win : null));
   const host = {
     open, location: { origin: YOKI },
@@ -175,6 +175,15 @@ test('待つのをやめたら、返事が来ても渡さず、何も知らせ�
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
   expect([a.sent, a.results, a.hears.size]).toEqual([[], [], 0]);
   expect([b.sent, b.results, b.hears.size]).toEqual([[], ['heard'], 0]);
+  expect([a.win.close.mock.calls.length, b.win.close.mock.calls.length]).toEqual([0, 0]);
+  // 押し直したときは、待っていた窓を閉じる。送り終えた窓は閉じない
+  const c = press();
+  c.cancel(true);
+  expect(c.win.close).toHaveBeenCalledTimes(1);
+  const e = press();
+  e.hear({}); await flush();
+  e.cancel(true);
+  expect([e.sent.length, e.win.close.mock.calls.length]).toEqual([1, 0]);
 });
 
 test('窓を開けなければ、待たずに知らせる。渡す中身も読まない', () => {

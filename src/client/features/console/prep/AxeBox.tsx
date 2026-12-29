@@ -9,6 +9,7 @@ import { axeSessionNow, handToAxe } from '../model/axe';
 const TEXT = {
   hint: 'グループと卓の名前、卓の番号、グループのページのアドレス、システム、日程、GM・参加者・見学の人とキャラクターの名前、HO（秘匿HOも）、キャラシのURLを渡します。',
   drafting: '保存していないHOの書きかけがあります。先に保存してください。',
+  saving: 'HOを保存しています。',
   waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
   reading: 'Axeから返事が来ました。渡す内容を読んでいます。この窓を閉じると、渡すのをやめます。',
   sent: 'Axeに卓を送りました。Axeの画面で確かめてください。もう一度押すと、新しい窓で開きます。',
@@ -19,8 +20,8 @@ const TEXT = {
   closed: 'Axeの窓が閉じられたか、Axeとのつながりが切れたので、渡していません。',
 };
 
-/** draftingは、HOの枠・割り当て・秘匿HOに、保存していない書きかけがあるか（渡すのは保存した中身なので、先に保存してもらう） */
-export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; drafting: boolean }) {
+/** draftingは、HOの枠・割り当て・秘匿HOに、保存していない書きかけがあるか（渡すのは保存した中身なので、先に保存してもらう）。savingは、それらの保存の返事を待っているか（失敗すると、前の中身を渡してしまうので待つ） */
+export function AxeBox({ d, s, drafting, saving }: { d: ConsoleData; s: ConsoleSession; drafting: boolean; saving: boolean }) {
   const { sync } = useConsole();
   /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、readingは返事が来て中身を読んでいる、sentは送った、'' は何もしていない */
   const [state, setState] = useState<'' | 'waiting' | 'slow' | 'reading' | 'sent'>('');
@@ -28,7 +29,7 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
   // 書きかけがあって渡さなかった文は、保存したら消す
   if (!drafting && failed.startsWith(TEXT.drafting)) setFailed('');
   /** 前に押した分を待つのをやめる（なかなか返事が来ず、押し直したとき） */
-  const cancel = useRef(() => {});
+  const cancel = useRef((_close?: boolean) => {});
   // 準備の窓を閉じた・別の卓に移った（この部品が外れる）ら、待つのをやめる。見ていないうちに秘匿HOを渡さないように
   useEffect(() => () => { cancel.current(); }, []);
   /** 今、書きかけがあるか（待っているあいだに書き始めることがあるので、渡す直前にも見る） */
@@ -41,7 +42,8 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
     return axeSessionNow(now, s.id, nonce, axeUrl);
   };
   const open = () => {
-    cancel.current();
+    // 前に開いたAxeの窓には、もう渡らない。取り違えないように閉じる
+    cancel.current(true);
     setFailed(''); setState('waiting');
     const { axeUrl } = d;
     cancel.current = handToAxe(window, axeUrl, (nonce) => read(nonce, axeUrl), {
@@ -58,10 +60,10 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
   };
   return (
     <div className="mt-16 grid gap-4" id="prepAxeBox">
-      <button type="button" className="btn justify-self-start" id="prepAxe" disabled={drafting || state === 'waiting' || state === 'reading'} aria-describedby="prepAxeHint" onClick={open}>
+      <button type="button" className="btn justify-self-start" id="prepAxe" disabled={drafting || saving || state === 'waiting' || state === 'reading'} aria-describedby="prepAxeHint" onClick={open}>
         <Icon name="open_in_new" size="sm" />Axeで部屋を用意する
       </button>
-      <p className="hint m-0" id="prepAxeHint">{drafting ? TEXT.drafting : state === 'slow' ? TEXT.waiting : state ? TEXT[state] : TEXT.hint}</p>
+      <p className="hint m-0" id="prepAxeHint">{saving ? TEXT.saving : drafting ? TEXT.drafting : state === 'slow' ? TEXT.waiting : state ? TEXT[state] : TEXT.hint}</p>
       <div className="text-err-text empty:hidden" id="prepAxeMsg" role="alert">{failed}</div>
     </div>
   );

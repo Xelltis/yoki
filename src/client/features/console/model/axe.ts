@@ -81,13 +81,13 @@ type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | '
  * Axeを新しいタブで開き、返事が来たら、卓の中身をreadで読んで渡す。押した処理の中で、そのまま呼ぶ（待ってから呼ぶと、ブラウザが窓を止める）。
  * 読むのを返事のあとにするのは、画面のデータには、ほかのGMの変更などが入っていないことがあるため。
  * 返事は、Axeのorigin・開いた窓・合言葉の3つがそろったものだけを受け、ほかは黙って捨てる。
- * 返すのは、待つのをやめる関数（押し直したときと、準備の窓を閉じたときに使う。呼んだあとは、何も渡さず、onも呼ばない）
+ * 返すのは、待つのをやめる関数（押し直したときと、準備の窓を閉じたときに使う。closeがtrueなら、開いた窓も閉じる。呼んだあとは、何も渡さず、onも呼ばない）
  */
 export function handToAxe(
   host: Host, axeUrl: string, read: (nonce: string) => Promise<AxeSession>,
   /** slowは返事がなかなか来ないとき（まだ待っている）、heardは返事が来て中身を読み始めたとき、doneは終わったときに1回だけ。reasonはunreadの理由 */
   on: { slow: () => void; heard: () => void; done: (result: AxeResult, reason: string) => void },
-): () => void {
+): (close?: boolean) => void {
   const nonce = crypto.randomUUID();
   const axeOrigin = new URL(axeUrl).origin;
   // noopenerを付けると、窓をつかめず渡せない
@@ -114,5 +114,10 @@ export function handToAxe(
   const limit = host.setTimeout(() => { end('timeout'); }, AXE_WAIT_MS);
   const look = host.setInterval(() => { if (win.closed) end('closed'); }, AXE_LOOK_MS);
   host.addEventListener('message', hear);
-  return () => { over = true; stop(); };
+  return (close = false) => {
+    if (over) return;
+    over = true;
+    stop();
+    if (close) win.close();
+  };
 }

@@ -243,7 +243,7 @@ export function PrepModal() {
         </div>
 
         {/* ユドナリウムAxeに卓を渡す（運営者がAxeのアドレスを置いたYokiだけ。秘匿HOも渡すので、管理者というだけの人には出さない） */}
-        {req && isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={drafting} />}
+        {req && isGm && d.axeUrl && <AxeBox key={s.id} d={d} s={s} drafting={drafting} saving={isBusy('save') || isBusy('assign') || p.slots.some((x) => isBusy('secret' + x.pos))} />}
 
         <div className={formActions}>
           <div className="btns mt-0">
