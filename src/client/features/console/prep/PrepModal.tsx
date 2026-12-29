@@ -72,7 +72,10 @@ export function PrepModal() {
   const gone = (pos: string) => !p.slots.some((x) => x.pos === +pos);
   const kept = <T,>(m: Record<number, T>) => Object.fromEntries(Object.entries(m).filter(([pos]) => !gone(pos))) as Record<number, T>;
   if (assign && Object.keys(assign).some(gone)) { const n = kept(assign); setAssign(Object.keys(n).length ? n : null); }
-  if (Object.keys(secrets).some(gone)) setSecrets(kept(secrets));
+  if (Object.keys(secrets).some(gone)) {
+    if (Object.entries(secrets).some(([pos, text]) => gone(pos) && text.trim())) setMsg('HOが消されたので、保存していない秘匿HOの書きかけを片付けました。');
+    setSecrets(kept(secrets));
+  }
   const slots = draft ?? p.slots.map((x) => ({ pos: x.pos, label: x.label, summary: x.summary }));
   const due = dueDraft ?? p.sheetDue;
   const assigned = (pos: number) => (assign && pos in assign ? assign[pos]! : p.slots.find((x) => x.pos === pos)?.assigned ?? '');
@@ -100,7 +103,8 @@ export function PrepModal() {
     if (!pos) { setMsg('消したHOを先に保存してから、足してください。'); return; }
     let n = slots.length + 1;
     while (slots.some((x) => x.label === 'HO' + n)) n++;
-    setDraft(slots.concat({ pos, label: 'HO' + n, summary: '' }));
+    // 保存すると番号の順に並ぶので、書きかけもその順にする
+    setDraft(slots.concat({ pos, label: 'HO' + n, summary: '' }).sort((a, b) => a.pos - b.pos));
   };
   const notify = () => {
     mark('notify', true);

@@ -403,6 +403,7 @@ await withDevServer(async (base) => {
       await page.click('#prepSave');
       await until((d, id) => d.sessions.find((x) => x.id === id).prep.slots.length === 0, s.id);
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
+      assert.match(await page.textContent('#prepMsg'), /書きかけを片付けました/);
       await page.click('#prepClose');
       await page.waitForSelector('#prepModal', { state: 'hidden' });
     });
