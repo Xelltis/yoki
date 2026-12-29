@@ -1,15 +1,15 @@
-// 日本語の検査に足した、英数字の前後の半角空白の見つけ方（tools/ja-space.mjs）
+// 日本語の検査に足した、日本語と英数字のあいだの半角空白の見つけ方（tools/ja-space.mjs）
 import { expect, test } from 'vitest';
 import { spacedWords } from '../../tools/ja-space.mjs';
 
 const at = (...lines) => spacedWords(lines.join('\n')).map((f) => f.line);
 
-test('英数字の語の前後に空白があれば、行の番号で指摘する', () => {
-  expect(at('ここからGoogleでログインします。', 'ここから Google でログインします。', '[手順](./a) のあとで Google を開く')).toEqual([2, 3]);
-  expect(spacedWords('  - ここから Google でログイン')).toEqual([{ line: 1, snippet: '- ここから Google でログイン' }]);
+test('空白があれば、行の番号で指摘する。1文字の数字・行の頭・点を含む語・後ろが漢字の語・見出し・表も見る', () => {
+  expect(at('Googleでログインします。', 'ここから Google でログイン', 'Google でログイン', 'この 1 つを使う', 'ここから v1.98.0 を使う', 'Google 連携を使う', '## Yoki の使い方', '| 1 つ | 2 |')).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  expect(spacedWords('  - Google でログイン')).toEqual([{ line: 1, snippet: '- Google でログイン' }]);
 });
 
 test('残してよい空白と、見ない所', () => {
-  expect(at('2026-10-05 10:00 に始まる', '◯ と △ を付ける', '名前 (2) のように', '次の `npm test` を動かす', '詳しくは [Discord](./discord) を見る')).toEqual([]);
-  expect(at('---', 'title: この Yoki の説明', '---', '# この Yoki の説明', '| この Yoki の表 |', '> この Yoki の引用', '```', 'この Yoki のコード', '```', 'この Yoki の本文')).toEqual([10]);
+  expect(at('2026-10-05 10:00に始まる', '◯ と △ を付ける', '「名前 (2)」のように', '次の `npm test` を動かす', '詳しくは [Discord](./discord) を見る', '右上の <Ui icon="add">Botを招く</Ui> を押す', '「Git アカウント」を開く')).toEqual([]);
+  expect(at('---', 'title: この Yoki の説明', '---', '```', 'この Yoki のコード', '```', 'この Yoki の本文')).toEqual([7]);
 });

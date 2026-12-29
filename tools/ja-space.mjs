@@ -1,19 +1,18 @@
-// 英数字の前後の半角空白（「ここから Google でログイン」）を見つける。yomiyasu 3からこの規則が無くなったので、日本語の検査（lint-ja.mjs）が一緒に見る。
-// 英数字の語の前後の両方に空白があり、後ろがひらがなで続く所だけを指摘する（日付と時刻や、記号のあとの空白は、残してよいため）。
-// 見出し・表・引用・画像・HTMLの行と、コード・リンクは見ない（リンクの前後は、読みやすいように空けてよい）
+// 日本語と英数字のあいだの半角空白（「Google でログイン」「1 つ」）を見つける。yomiyasu 3からこの規則が無くなったので、日本語の検査（lint-ja.mjs）が一緒に見る。
+// 見ないもの: コード、リンクと画面の部品（<Ui> など。前後は読みやすいように空けてよい）、「」で引いた名前（ほかのサービスの画面の「Git アカウント」など）、先頭の設定（frontmatter）
+const JA = '[ぁ-んァ-ヶー一-龥々]';
+const SPACED = new RegExp(`${JA} +[A-Za-z0-9]|[A-Za-z0-9] +${JA}`);
+const SKIP = /`[^`]+`|!?\[[^\]]*\]\([^)]*\)|「[^」]*」|<(\w+)[^>]*>.*?<\/\1>|<[^>]*>/g;
 
 /** @returns {{ line: number, snippet: string }[]} */
 export function spacedWords(text) {
   const lines = text.split('\n'), found = [];
-  // 先頭の設定（frontmatter）は飛ばす
-  const start = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0;
   let code = false;
-  for (let i = start; i < lines.length; i++) {
+  for (let i = lines[0] === '---' ? lines.indexOf('---', 1) + 1 : 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (/^(```|~~~)/.test(line)) { code = !code; continue; }
-    if (code || /^(#|>|\||!\[|\[!\[|<)/.test(line)) continue;
-    const seen = line.replace(/`[^`]+`|\[[^\]]*\]\([^)]*\)/g, '');
-    if (/[ぁ-んァ-ヶ一-龥]\s+[\w-]{2,}\s+[ぁ-ん]/.test(seen)) found.push({ line: i + 1, snippet: line });
+    // 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）
+    if (!code && SPACED.test(line.replace(SKIP, '◇'))) found.push({ line: i + 1, snippet: line });
   }
   return found;
 }

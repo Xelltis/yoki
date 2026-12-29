@@ -50,7 +50,8 @@ async function lint(file) {
   const { stdout } = await run;
   return [
     ...JSON.parse(stdout).findings.filter((f) => f.severity !== 'info' && !NOT_STOP.has(f.rule)),
-    ...spacedWords(text).map((f) => ({ ...f, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' })),
+    // 断り書き（npm run noticesが書き出す）には、英字の名前がそのまま入る
+    ...(file === 'THIRD_PARTY_NOTICES.md' ? [] : spacedWords(text)).map((f) => ({ ...f, rule: 'halfwidth_space', message: '英数字の前後に半角空白があります。空けずに書いてください。' })),
   ];
 }
 
