@@ -3,7 +3,7 @@
 yomiyasu 3からこの規則が無くなったので、日本語の検査（tools/lint-ja.mjs）が一緒に見る。
 どの行がコードかは、yomiyasuのMarkdownの読み取り（tools/yomiyasu/markdown_visibility.py）に任せる。
 
-見ないもの: コード、リンクと画面の部品（<Ui> など。前後は読みやすいように空けてよい）、そのまま書いたURL（後ろの空白が、URLの終わりになる）、「」で引いた名前（ほかのサービスの
+見ないもの: コード、リンクと画面の部品（<Ui> など）の前後（読みやすいように空けてよい。中の文字は見る）、そのまま書いたURL（後ろの空白が、URLの終わりになる）、「」で引いた名前（ほかのサービスの
 画面の「Git アカウント」など）、区切りの空白（「10月9日 21:00」の日付と時刻、「S012 灰色の図書館」の卓のIDと名前。後ろが
 「を開く」のような、よくある助詞なら指摘する）。先頭の設定（frontmatter）は見る（サイトのトップページの文は、全部そこにある）。
 
@@ -20,9 +20,13 @@ from markdown_visibility import analyze_markdown  # noqa: E402
 JA = "[ぁ-んァ-ヶー一-龥々]"
 SPACED = re.compile(f"{JA} +[A-Za-z0-9]|[A-Za-z0-9%] +{JA}")
 SKIP = re.compile(
-    r"`[^`]+`|!?\[[^\]]*\]\([^)]*\)|https?://[^\s<>]+|「[^」]*」|<(\w+)[^>]*>.*?</\1>|<[^>]*>"
+    r"`[^`]+`|https?://[^\s<>]+|「[^」]*」|<[^>]*>"
     r"|日 +\d{1,2}(?=[:時])|\bS\d{3,} (?!を|(?:から|まで|より|[にでとへ])[はもの](?![ぁ-ん])|(?:から|まで|より|[はがのにへとでもや])(?![ぁ-ん]))"
 )
+
+
+# リンクは、文字だけを残す（前後の空白とは隣り合わせない）
+LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 
 
 def spaced(text):
@@ -31,7 +35,7 @@ def spaced(text):
         if row["kind"] == "code":
             continue
         # 見ないものは、日本語でも英数字でもない字に替える（消すと、前後の字が隣り合ってしまう）。太字の印は外して見る
-        if SPACED.search(SKIP.sub("◇", row["raw"]).replace("*", "")):
+        if SPACED.search(SKIP.sub("◇", LINK.sub(r"◇\1◇", row["raw"])).replace("*", "")):
             found.append([row["line"], row["raw"].strip()])
     return found
 
