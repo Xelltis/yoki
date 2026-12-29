@@ -184,6 +184,11 @@ test('待つのをやめたら、返事が来ても渡さず、何も知らせ�
   e.hear({}); await flush();
   e.cancel(true);
   expect([e.sent.length, e.win.close.mock.calls.length]).toEqual([1, 0]);
+  // 返事が来ないまま終わった窓も、押し直したら閉じる
+  const g = press();
+  vi.advanceTimersByTime(AXE_WAIT_MS);
+  g.cancel(true);
+  expect([g.results, g.win.close.mock.calls.length]).toEqual([['slow', 'timeout'], 1]);
 });
 
 test('窓を開けなければ、待たずに知らせる。渡す中身も読まない', () => {

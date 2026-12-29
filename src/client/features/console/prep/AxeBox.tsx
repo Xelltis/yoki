@@ -26,6 +26,8 @@ export function AxeBox({ d, s, drafting, saving }: { d: ConsoleData; s: ConsoleS
   /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、readingは返事が来て中身を読んでいる、sentは送った、'' は何もしていない */
   const [state, setState] = useState<'' | 'waiting' | 'slow' | 'reading' | 'sent'>('');
   const [failed, setFailed] = useState('');
+  // HOを変え始めたら、「送りました」を消す（送ったのは、変える前の中身なので）
+  if (state === 'sent' && (drafting || saving)) setState('');
   // 書きかけがあって渡さなかった文は、保存したら消す
   if (!drafting && failed.startsWith(TEXT.drafting)) setFailed('');
   /** 前に押した分を待つのをやめる（なかなか返事が来ず、押し直したとき） */
