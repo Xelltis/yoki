@@ -79,7 +79,7 @@ function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => { clearTimeout(t); },
     setInterval: (f: () => void, ms: number) => setInterval(f, ms), clearInterval: (t: ReturnType<typeof setInterval>) => { clearInterval(t); },
   };
-  const cancel = handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, { slow: () => { results.push('slow'); }, done: (r, reason) => { results.push(r + reason); } });
+  const cancel = handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, { slow: () => { results.push('slow'); }, heard: () => { results.push('heard'); }, done: (r, reason) => { results.push(r + reason); } });
   const nonce = new URLSearchParams(open.mock.calls[0]![0].split('#from-yoki?')[1]).get('n')!;
   const ready = { type: 'axe:ready', v: 1, nonce };
   return {
@@ -109,7 +109,7 @@ test('返事が来たら、Axeのoriginに限って1回だけ渡す。2回届い
   await flush();
   expect(p.sent).toEqual([{ message: axeSession(data, session, p.nonce), to: AXE_ORIGIN }]);
   vi.advanceTimersByTime(AXE_WAIT_MS * 2);
-  expect(p.results).toEqual(['sent']);
+  expect(p.results).toEqual(['heard', 'sent']);
   expect(p.hears.size).toBe(0);
 });
 
@@ -148,7 +148,7 @@ test('15秒返事が無ければ知らせて、待ち続ける。遅れて届い
   await flush();
   expect(p.sent).toHaveLength(1);
   vi.advanceTimersByTime(AXE_WAIT_MS);
-  expect(p.results).toEqual(['slow', 'sent']);
+  expect(p.results).toEqual(['slow', 'heard', 'sent']);
 });
 
 test('2分返事が無ければやめる。そのあとに届いても渡さない', async () => {
@@ -171,7 +171,8 @@ test('待つのをやめたら、返事が来ても渡さず、何も知らせ�
   b.cancel();
   wait.resolve(axeSession(data, session, b.nonce));
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
-  for (const p of [a, b]) expect([p.sent, p.results, p.hears.size]).toEqual([[], [], 0]);
+  expect([a.sent, a.results, a.hears.size]).toEqual([[], [], 0]);
+  expect([b.sent, b.results, b.hears.size]).toEqual([[], ['heard'], 0]);
 });
 
 test('窓を開けなければ、待たずに知らせる。渡す中身も読まない', () => {
@@ -192,19 +193,19 @@ test('渡す中身は、返事が来てから読む。読むのに時間がか�
   expect(read).not.toHaveBeenCalled();
   p.hear({}); p.hear({});
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
-  expect([read.mock.calls.length, p.sent, p.results]).toEqual([1, [], []]);
+  expect([read.mock.calls.length, p.sent, p.results]).toEqual([1, [], ['heard']]);
   wait.resolve(axeSession(data, { ...session, name: '読み直した名前' }, p.nonce));
   await flush();
   expect(p.sent).toHaveLength(1);
   expect(p.sent[0]!.message).toMatchObject({ nonce: p.nonce, session: { name: '読み直した名前' } });
-  expect(p.results).toEqual(['sent']);
+  expect(p.results).toEqual(['heard', 'sent']);
 });
 
 test('渡す中身を読めなければ、何も渡さずに理由を知らせる', async () => {
   const p = press(true, () => Promise.reject(new Error('通信できませんでした。')));
   p.hear({});
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
-  expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread通信できませんでした。'], 0]);
+  expect([p.sent, p.results, p.hears.size]).toEqual([[], ['heard', 'unread通信できませんでした。'], 0]);
 });
 
 test('返事の前にAxeの窓が閉じられたら、待つのをやめて知らせる', () => {
@@ -221,5 +222,17 @@ test('送る前にAxeの窓が閉じられたら、送ったことにしない',
   p.hear({});
   p.win.closed = true;
   await flush();
-  expect([p.sent, p.results]).toEqual([[], ['closed']]);
+  expect([p.sent, p.results]).toEqual([[], ['heard', 'closed']]);
+});
+
+test('中身を読んでいるあいだにAxeの窓が閉じられたら、読み終わるのを待たずに知らせる', async () => {
+  const wait = deferred();
+  const p = press(true, () => wait.promise);
+  p.hear({});
+  p.win.closed = true;
+  vi.advanceTimersByTime(1000);
+  expect(p.results).toEqual(['heard', 'closed']);
+  wait.resolve(axeSession(data, session, p.nonce));
+  await flush();
+  expect([p.sent, p.results.length, vi.getTimerCount()]).toEqual([[], 2, 0]);
 });

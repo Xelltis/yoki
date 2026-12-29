@@ -30,7 +30,7 @@ export type AxeSession = {
   sheets: { member: string; pc: string; url: string }[];
 };
 
-/** 送った・窓を開けなかった（ポップアップの許可が無い）・返事が来なかった・渡す中身を読めなかった・送る前にAxeの窓が閉じられた */
+/** 送った・窓を開けなかった（ポップアップの許可が無い）・返事が来なかった・渡す中身を読めなかった・送る前にAxeの窓が閉じられた（Axeのページが Cross-Origin-Opener-Policy を付けて、つながりが切れたときも） */
 export type AxeResult = 'sent' | 'blocked' | 'timeout' | 'unread' | 'closed';
 
 export function axeSession(d: ConsoleData, s: ConsoleSession, nonce: string): AxeSession {
@@ -82,8 +82,8 @@ type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | '
  */
 export function handToAxe(
   host: Host, axeUrl: string, read: (nonce: string) => Promise<AxeSession>,
-  /** slowは返事がなかなか来ないとき（まだ待っている）、doneは終わったときに1回だけ。reasonはunreadの理由 */
-  on: { slow: () => void; done: (result: AxeResult, reason: string) => void },
+  /** slowは返事がなかなか来ないとき（まだ待っている）、heardは返事が来て中身を読み始めたとき、doneは終わったときに1回だけ。reasonはunreadの理由 */
+  on: { slow: () => void; heard: () => void; done: (result: AxeResult, reason: string) => void },
 ): () => void {
   const nonce = crypto.randomUUID();
   const axeOrigin = new URL(axeUrl).origin;
@@ -91,11 +91,14 @@ export function handToAxe(
   const win = host.open(axeOpenUrl(axeUrl, host.location.origin, nonce), '_blank');
   if (!win) { on.done('blocked', ''); return () => {}; }
   let over = false;
-  const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(slow); host.clearTimeout(limit); host.clearInterval(look); };
+  /** 返事を待つのをやめる（窓が閉じられたかは、送るまで見る） */
+  const deaf = () => { host.removeEventListener('message', hear); host.clearTimeout(slow); host.clearTimeout(limit); };
+  const stop = () => { deaf(); host.clearInterval(look); };
   const end = (result: AxeResult, reason = '') => { if (!over) { over = true; stop(); on.done(result, reason); } };
   const hear = (ev: MessageEvent) => {
     if (ev.origin !== axeOrigin || ev.source !== win || !isReady(ev.data, nonce)) return;
-    stop();
+    deaf();
+    on.heard();
     read(nonce).then((message) => {
       if (over) return;
       // 閉じた窓へのpostMessageは、失敗しても分からない

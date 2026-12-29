@@ -10,19 +10,22 @@ const TEXT = {
   hint: 'グループと卓の名前、システム、日程、GM・参加者・見学の人とキャラクターの名前、HO（秘匿HOも）、キャラシのURLを渡します。',
   drafting: '保存していないHOの書きかけがあります。先に保存してください。',
   waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
+  reading: 'Axeから返事が来ました。渡す内容を読んでいます。この窓を閉じると、渡すのをやめます。',
   slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、この窓を開いたまま待ってください。',
   blocked: 'Axeの窓を開けませんでした。ブラウザで、このページのポップアップを許可してから、もう一度押してください。',
   timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。',
   unread: 'Axeには渡していません。開いたAxeの窓を閉じてください。',
-  closed: 'Axeの窓が閉じられたので、渡していません。',
+  closed: 'Axeの窓が閉じられたか、Axeとのつながりが切れたので、渡していません。',
 };
 
 /** draftingは、HOの枠・割り当て・秘匿HOに、保存していない書きかけがあるか（渡すのは保存した中身なので、先に保存してもらう） */
 export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; drafting: boolean }) {
   const { sync } = useConsole();
-  /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、'' は待っていない */
-  const [state, setState] = useState<'' | 'waiting' | 'slow'>('');
+  /** waitingは返事を待っている、slowはなかなか来ないがまだ待っている（押し直せる）、readingは返事が来て中身を読んでいる、'' は何もしていない */
+  const [state, setState] = useState<'' | 'waiting' | 'slow' | 'reading'>('');
   const [failed, setFailed] = useState('');
+  // 書きかけがあって渡さなかった文は、保存したら消す
+  if (!drafting && failed.startsWith(TEXT.drafting)) setFailed('');
   /** 前に押した分を待つのをやめる（なかなか返事が来ず、押し直したとき） */
   const cancel = useRef(() => {});
   // 準備の窓を閉じた・別の卓に移った（この部品が外れる）ら、待つのをやめる。見ていないうちに秘匿HOを渡さないように
@@ -41,6 +44,7 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
     setFailed(''); setState('waiting');
     cancel.current = handToAxe(window, d.axeUrl, read, {
       slow: () => { setState('slow'); setFailed(TEXT.slow); },
+      heard: () => { setState('reading'); setFailed(''); },
       done: (result, reason) => {
         setState('');
         setFailed(result === 'sent' ? '' : reason + TEXT[result]);
@@ -50,10 +54,10 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
   };
   return (
     <div className="mt-16 grid gap-4" id="prepAxeBox">
-      <button type="button" className="btn justify-self-start" id="prepAxe" disabled={drafting || state === 'waiting'} aria-describedby="prepAxeHint" onClick={open}>
+      <button type="button" className="btn justify-self-start" id="prepAxe" disabled={drafting || state === 'waiting' || state === 'reading'} aria-describedby="prepAxeHint" onClick={open}>
         <Icon name="open_in_new" size="sm" />Axeで部屋を用意する
       </button>
-      <p className="hint m-0" id="prepAxeHint">{drafting ? TEXT.drafting : state ? TEXT.waiting : TEXT.hint}</p>
+      <p className="hint m-0" id="prepAxeHint">{drafting ? TEXT.drafting : state === 'reading' ? TEXT.reading : state ? TEXT.waiting : TEXT.hint}</p>
       <div className="text-err-text empty:hidden" id="prepAxeMsg" role="alert">{failed}</div>
     </div>
   );
