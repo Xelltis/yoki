@@ -77,6 +77,8 @@ export class ConsoleSync {
   readonly view: Store<SyncView>;
   /** 返事待ちの書き込みの数 */
   private pending = 0;
+  /** 始めた書き込みの数（読んでいるあいだに書き込みがあったかを見分ける） */
+  private started = 0;
   /** 返事待ちの書き込みが無くなるのを待っている処理（latest） */
   private idle: (() => void)[] = [];
   /** 当てるのを見送ったデータがある（書き込みの返事が全部来たら読み直す） */
@@ -170,6 +172,7 @@ export class ConsoleSync {
    */
   async write<R extends { data?: ConsoleData }>(name: RpcName, form: object = {}, opts: { optimistic?: (d: ConsoleData) => ConsoleData; rollback?: (d: ConsoleData) => ConsoleData; quiet?: boolean } = {}): Promise<R> {
     this.pending++;
+    this.started++;
     this.reading?.ctl.abort('write');
     const cur = this.data();
     if (opts.optimistic && cur) this.qc.setQueryData(this.key, opts.optimistic(cur));
@@ -202,8 +205,13 @@ export class ConsoleSync {
 
   /** この端末の書き込みが全部済んでから、サーバーの今のデータを読む（画面には当てない）。画面のデータより新しいものが要るとき */
   async latest(): Promise<ConsoleData> {
-    while (this.pending) await new Promise<void>((go) => { this.idle.push(go); });
-    return this.call<ConsoleData>('getConsoleData');
+    for (;;) {
+      while (this.pending) await new Promise<void>((go) => { this.idle.push(go); });
+      const before = this.started;
+      const d = await this.call<ConsoleData>('getConsoleData');
+      // 読んでいるあいだに書き込みがあれば、その前のデータかもしれないので読み直す
+      if (this.started === before) return d;
+    }
   }
 
   /** 書き込みの返事のデータを当てる。ほかの書き込みが返事待ちなら見送る。データが付いていなければ読み直す */

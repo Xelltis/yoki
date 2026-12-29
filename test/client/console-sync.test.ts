@@ -140,6 +140,17 @@ describe('この端末の書き込みが済んでから読む（latest）', () =
     expect([got, shown()]).toEqual(['C', 'B']);
   });
 
+  test('読んでいるあいだに書き込みがあれば、もう済んでいても読み直す', async () => {
+    let got = '';
+    const latest = sync.latest().then((d) => { got = d.title; });
+    const w = sync.write('saveSlotSecret', {});
+    calls.find((c) => c.name === 'saveSlotSecret')!.resolve({ data: data('新') }); await w;
+    reads()[0]!.resolve(data('古')); await flush();
+    expect([reads().length, got]).toEqual([2, '']);
+    reads()[1]!.resolve(data('新')); await latest;
+    expect(got).toBe('新');
+  });
+
   test('返事待ちが無ければ、すぐ読む', async () => {
     const latest = sync.latest();
     reads()[0]!.resolve(data('A'));

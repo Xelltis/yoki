@@ -10,6 +10,8 @@ import { byId, me } from './model';
 export const AXE_SLOW_MS = 15_000;
 /** 返事を待つのをやめるまでの時間 */
 export const AXE_WAIT_MS = 120_000;
+/** Axeの窓が閉じられたかを見る間隔 */
+const AXE_LOOK_MS = 1000;
 
 /** Axeに渡す卓。人は、Yokiの画面に出している名前で渡す（DiscordのIDは渡さない） */
 export type AxeSession = {
@@ -70,7 +72,7 @@ function isReady(data: unknown, nonce: string): boolean {
 }
 
 /** 使うwindowの口（テストで差し替える） */
-type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | 'setTimeout' | 'clearTimeout'> & { location: { origin: string } };
+type Host = Pick<Window, 'open' | 'addEventListener' | 'removeEventListener' | 'setTimeout' | 'clearTimeout' | 'setInterval' | 'clearInterval'> & { location: { origin: string } };
 
 /**
  * Axeを新しいタブで開き、返事が来たら、卓の中身をreadで読んで渡す。押した処理の中で、そのまま呼ぶ（待ってから呼ぶと、ブラウザが窓を止める）。
@@ -89,7 +91,7 @@ export function handToAxe(
   const win = host.open(axeOpenUrl(axeUrl, host.location.origin, nonce), '_blank');
   if (!win) { on.done('blocked', ''); return () => {}; }
   let over = false;
-  const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(slow); host.clearTimeout(limit); };
+  const stop = () => { host.removeEventListener('message', hear); host.clearTimeout(slow); host.clearTimeout(limit); host.clearInterval(look); };
   const end = (result: AxeResult, reason = '') => { if (!over) { over = true; stop(); on.done(result, reason); } };
   const hear = (ev: MessageEvent) => {
     if (ev.origin !== axeOrigin || ev.source !== win || !isReady(ev.data, nonce)) return;
@@ -104,6 +106,7 @@ export function handToAxe(
   };
   const slow = host.setTimeout(on.slow, AXE_SLOW_MS);
   const limit = host.setTimeout(() => { end('timeout'); }, AXE_WAIT_MS);
+  const look = host.setInterval(() => { if (win.closed) end('closed'); }, AXE_LOOK_MS);
   host.addEventListener('message', hear);
   return () => { over = true; stop(); };
 }

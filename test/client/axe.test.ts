@@ -77,6 +77,7 @@ function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof
     addEventListener: (_: string, f: (ev: unknown) => void) => { hears.add(f); },
     removeEventListener: (_: string, f: (ev: unknown) => void) => { hears.delete(f); },
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => { clearTimeout(t); },
+    setInterval: (f: () => void, ms: number) => setInterval(f, ms), clearInterval: (t: ReturnType<typeof setInterval>) => { clearInterval(t); },
   };
   const cancel = handToAxe(host as unknown as Parameters<typeof handToAxe>[0], AXE, read, { slow: () => { results.push('slow'); }, done: (r, reason) => { results.push(r + reason); } });
   const nonce = new URLSearchParams(open.mock.calls[0]![0].split('#from-yoki?')[1]).get('n')!;
@@ -204,6 +205,15 @@ test('渡す中身を読めなければ、何も渡さずに理由を知らせ�
   p.hear({});
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
   expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread通信できませんでした。'], 0]);
+});
+
+test('返事の前にAxeの窓が閉じられたら、待つのをやめて知らせる', () => {
+  const p = press();
+  vi.advanceTimersByTime(3000);
+  expect(p.results).toEqual([]);
+  p.win.closed = true;
+  vi.advanceTimersByTime(1000);
+  expect([p.results, p.hears.size, vi.getTimerCount()]).toEqual([['closed'], 0, 0]);
 });
 
 test('送る前にAxeの窓が閉じられたら、送ったことにしない', async () => {
