@@ -70,7 +70,7 @@ function press(opened = true, read: (nonce: string) => Promise<ReturnType<typeof
   const sent: { message: unknown; to: string }[] = [];
   const results: string[] = [];
   const hears = new Set<(ev: unknown) => void>();
-  const win = { postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
+  const win = { closed: false, postMessage: (message: unknown, to: string) => { sent.push({ message, to }); } };
   const open = vi.fn((_url: string, _target: string) => (opened ? win : null));
   const host = {
     open, location: { origin: YOKI },
@@ -204,4 +204,12 @@ test('渡す中身を読めなければ、何も渡さずに理由を知らせ�
   p.hear({});
   await vi.advanceTimersByTimeAsync(AXE_WAIT_MS);
   expect([p.sent, p.results, p.hears.size]).toEqual([[], ['unread通信できませんでした。'], 0]);
+});
+
+test('送る前にAxeの窓が閉じられたら、送ったことにしない', async () => {
+  const p = press();
+  p.hear({});
+  p.win.closed = true;
+  await flush();
+  expect([p.sent, p.results]).toEqual([[], ['closed']]);
 });

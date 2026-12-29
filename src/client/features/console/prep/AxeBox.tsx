@@ -1,5 +1,5 @@
 // 卓の準備の窓の「Axeで部屋を用意する」。運営者がAxeのアドレス（AXE_URL）を置いたYokiで、秘匿HOを読める人（GMと共同GM）にだけ出す
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ConsoleData, ConsoleSession } from '../../../../shared/api';
 import { Icon } from '../../../ui/Icon';
 import { toast } from '../../../ui/toast';
@@ -9,11 +9,12 @@ import { axeSessionNow, handToAxe } from '../model/axe';
 const TEXT = {
   hint: '卓の名前、日程、参加者とキャラクターの名前、HO（秘匿HOも）、キャラシのURLを渡します。',
   drafting: '保存していないHOの書きかけがあります。先に保存してください。',
-  waiting: 'Axeの返事を待っています。',
+  waiting: 'Axeの返事を待っています。この窓を閉じると、渡すのをやめます。',
   slow: 'Axeからまだ返事がありません。Axe v1.98.0以降が要ります。Axeの読み込みに時間がかかっているだけなら、このままお待ちください。',
   blocked: 'Axeの窓を開けませんでした。ブラウザで、このページのポップアップを許可してから、もう一度押してください。',
   timeout: 'Axeから返事がありません。Axe v1.98.0以降が要ります。',
   unread: 'Axeには渡していません。開いたAxeの窓を閉じてください。',
+  closed: 'Axeの窓が閉じられたので、渡していません。',
 };
 
 /** draftingは、HOの枠・割り当て・秘匿HOに、保存していない書きかけがあるか（渡すのは保存した中身なので、先に保存してもらう） */
@@ -23,16 +24,26 @@ export function AxeBox({ d, s, drafting }: { d: ConsoleData; s: ConsoleSession; 
   const [failed, setFailed] = useState('');
   /** 前に押した分を待つのをやめる（なかなか返事が来ず、押し直したとき） */
   const cancel = useRef(() => {});
+  // 準備の窓を閉じた・別の卓に移った（この部品が外れる）ら、待つのをやめる。見ていないうちに秘匿HOを渡さないように
+  useEffect(() => () => { cancel.current(); }, []);
+  /** 今、書きかけがあるか（待っているあいだに書き始めることがあるので、渡す直前にも見る） */
+  const draftingNow = useRef(drafting);
+  useEffect(() => { draftingNow.current = drafting; }, [drafting]);
+  /** 渡す中身。画面のデータでなくサーバーから読み直す（窓を開いているあいだは自動で読み直さず、ほかのGMの変更が入らないため） */
+  const read = async (nonce: string) => {
+    const now = await sync.call<ConsoleData>('getConsoleData');
+    if (draftingNow.current) throw new Error(TEXT.drafting);
+    return axeSessionNow(now, s.id, nonce);
+  };
   const open = () => {
     cancel.current();
     setFailed(''); setWaiting(true);
-    // 渡す中身は、画面のデータでなくサーバーから読み直す（窓を開いているあいだは自動で読み直さず、ほかのGMの変更が入らないため）
-    cancel.current = handToAxe(window, d.axeUrl, async (nonce) => axeSessionNow(await sync.call<ConsoleData>('getConsoleData'), s.id, nonce), {
+    cancel.current = handToAxe(window, d.axeUrl, read, {
       slow: () => { setWaiting(false); setFailed(TEXT.slow); },
       done: (result, reason) => {
         setWaiting(false);
         setFailed(result === 'sent' ? '' : reason + TEXT[result]);
-        if (result === 'sent') toast('Axeに卓を渡しました');
+        if (result === 'sent') toast('Axeに卓を送りました。Axeの画面で確かめてください');
       },
     });
   };

@@ -299,16 +299,15 @@ await withDevServer(async (base) => {
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
       assert.match(await page.textContent('#prepAxeHint'), /秘匿HOも/);
 
-      // Axeの代わりの見本のページ。合言葉の違う返事を先に出し、何も来ないのを見てから、正しい返事を2回出す
+      // Axeの代わりの見本のページ。返事（axe:ready）は、下の手順から決めたときに出す
       const axe = (await D()).axeUrl;
       const toAxe = (u) => u.href.startsWith(axe);
       await context.route(toAxe, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><title>Axeの見本</title><script>
         const q = new URLSearchParams(location.hash.slice('#from-yoki?'.length)), yoki = q.get('o');
-        window.got = []; window.early = -1;
+        window.nonce = q.get('n');
+        window.got = [];
         addEventListener('message', (e) => { if (e.origin === yoki && e.source === opener) got.push(e.data); });
-        const ready = (nonce) => opener.postMessage({ type: 'axe:ready', v: 1, nonce }, yoki);
-        ready('ちがう合言葉');
-        setTimeout(() => { early = got.length; ready(q.get('n')); ready(q.get('n')); }, 300);
+        window.ready = (nonce) => opener.postMessage({ type: 'axe:ready', v: 1, nonce }, yoki);
       </script>` }));
       // 画面を開いたあとに、ほかのGMが秘匿HOを変えた（この画面のデータは古いまま）
       await page.evaluate(async ({ id, pos }) => {
@@ -317,12 +316,22 @@ await withDevServer(async (base) => {
       }, { id: s.id, pos });
       assert.equal((await now(s.id)).slots[0].secret, 'e2eの秘匿の文');
       const before = page.url(), depth = await page.evaluate(() => history.length);
-      const [win] = await Promise.all([context.waitForEvent('page'), page.click('#prepAxe')]);
-      win.on('pageerror', (e) => errors.push(e.message));
+      /** ボタンを押して、開いた見本のページを返す */
+      const press = async () => {
+        const [w] = await Promise.all([context.waitForEvent('page'), page.click('#prepAxe')]);
+        w.on('pageerror', (e) => errors.push(e.message));
+        await w.waitForFunction(() => window.ready, null, { timeout: 15000 });
+        return w;
+      };
+      /** 来ないことを見る時間を置いて、見本のページに届いたものを返す */
+      const gotOf = async (w) => { await w.waitForTimeout(400); return w.evaluate(() => window.got); };
+      const win = await press();
+      assert.match(await page.textContent('#prepAxeHint'), /返事を待っています/);
+      await win.evaluate(() => window.ready('ちがう合言葉'));
+      assert.deepEqual(await gotOf(win), [], '合言葉が違う返事には、何も送らない');
+      await win.evaluate(() => { window.ready(window.nonce); window.ready(window.nonce); });
       await win.waitForFunction(() => window.got.length > 0, null, { timeout: 15000 });
-      await win.waitForTimeout(300);   // 2回目の返事の分が来ないのを見る
-      const { got, early, href } = await win.evaluate(() => ({ got: window.got, early: window.early, href: location.href }));
-      assert.equal(early, 0, '合言葉が違う返事には、何も送らない');
+      const got = await gotOf(win), href = win.url();
       assert.equal(got.length, 1, '2回届いても、送るのは1回だけ');
       const nonce = new URLSearchParams(new URL(href).hash.slice('#from-yoki?'.length)).get('n');
       assert.equal(href, `${axe}#from-yoki?v=1&o=${encodeURIComponent(new URL(base).origin)}&n=${nonce}`, 'URLに載るのは、合言葉とYokiのoriginだけ');
@@ -335,6 +344,24 @@ await withDevServer(async (base) => {
       assert.equal(await page.evaluate(() => history.length), depth, 'Yokiの履歴も増えない');
       await page.waitForSelector('#prepAxe:enabled', { timeout: 15000 });
       await win.close();
+
+      // 待っているあいだに書き始めたら、保存するまで渡さない
+      const late = await press();
+      await page.fill(`#prepAssign [data-assign="${pos}"] textarea`, '待っているあいだの書きかけ');
+      await late.evaluate(() => window.ready(window.nonce));
+      await page.waitForFunction(() => /先に保存/.test(document.querySelector('#prepAxeMsg').textContent), null, { timeout: 15000 });
+      assert.deepEqual(await gotOf(late), []);
+      await late.close();
+      // 待っているあいだに準備の窓を閉じたら、渡すのをやめる。書きかけは、開き直すと消えている
+      const openPrep = async () => { await page.click(`#dayBody button[data-prep="${s.id}"]`); await page.waitForSelector('#prepModal:not([hidden])'); };
+      await page.click('#prepClose');
+      await openPrep();
+      const left = await press();
+      await page.click('#prepClose');
+      await left.evaluate(() => window.ready(window.nonce));
+      assert.deepEqual(await gotOf(left), []);
+      await left.close();
+      await openPrep();
       await context.unroute(toAxe);
 
       // 窓を開けなければ、ポップアップの許可を頼む
