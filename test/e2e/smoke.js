@@ -16,9 +16,27 @@ await withDevServer(async (base) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   // 断られた呼び出しは、ブラウザのエラーにURLが出ないので、どの道かも控える
   page.on('response', (r) => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.request().method() + ' ' + new URL(r.url()).pathname); });
+  // 返事を待っている書き込み（APIへのPOST）の数
+  let writing = 0;
+  const isWrite = (r) => r.method() === 'POST' && new URL(r.url()).pathname.startsWith('/api/');
+  page.on('request', (r) => { if (isWrite(r)) writing++; });
+  for (const ev of ['requestfinished', 'requestfailed']) page.on(ev, (r) => { if (isWrite(r)) writing--; });
+  /** 書き込みの返事が全部来るまで待つ */
+  const settled = async () => {
+    for (const end = Date.now() + 15000; writing > 0;) {
+      if (Date.now() > end) throw new Error('書き込みの返事が15秒来ません');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
   const D = () => page.evaluate(() => window.yoki.D);
-  /** 画面のデータが条件を満たすまで待つ（fnはブラウザの中でDとargを受け取る） */
-  const until = (fn, arg) => page.waitForFunction(`(${fn})(window.yoki.D, ${JSON.stringify(arg ?? null)})`, null, { timeout: 15000 });
+  /**
+   * 画面のデータが条件を満たすまで待つ（fnはブラウザの中でDとargを受け取る）。そのあと、書き込みの返事も待つ。
+   * 画面は返事の前に変わる（楽観的な書き換え）ので、データだけ見て次を押すと、あとの書き込みが前の書き込みより先にサーバーに着き、断られることがある
+   */
+  const until = async (fn, arg) => {
+    await page.waitForFunction(`(${fn})(window.yoki.D, ${JSON.stringify(arg ?? null)})`, null, { timeout: 15000 });
+    await settled();
+  };
   /** タブを押して、タブの中身が出るのを待つ（中身はあとから読み込んで描くことがある）。設定はタブでなく、あなたのメニューから開く */
   const tab = async (name) => {
     if (name === 'settings') { await page.click('#meBtn'); await page.click('#toSettings'); }
